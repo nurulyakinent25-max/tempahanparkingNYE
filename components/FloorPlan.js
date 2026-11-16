@@ -75,9 +75,9 @@ function buildLayout() {
 
   columnLots([1,2,3,4,5,6,7,8,9,10], COL_X.A, GRID_TOP).forEach((p) => (positions[p.n] = { x: p.x, y: p.y, w: BOX_W, h: BOX_H }));
   columnLots([18,17,16,15,14,13,12,11], COL_X.B, GRID_TOP).forEach((p) => (positions[p.n] = { x: p.x, y: p.y, w: BOX_W, h: BOX_H }));
-  columnLots([19,20,21,22,23,24,25,26], COL_X.C, GRID_TOP).forEach((p) => (positions[p.n] = { x: p.x, y: p.y, w: BOX_W, h: BOX_H }));
-  columnLots([34,33,32,31,30,29,28,27], COL_X.D, GRID_TOP).forEach((p) => (positions[p.n] = { x: p.x, y: p.y, w: BOX_W, h: BOX_H }));
-  columnLots([35,36,37,38,39,40,41,42], COL_X.E, GRID_TOP).forEach((p) => (positions[p.n] = { x: p.x, y: p.y, w: BOX_W, h: BOX_H }));
+  columnLots([26,25,24,23,22,21,20,19], COL_X.C, GRID_TOP).forEach((p) => (positions[p.n] = { x: p.x, y: p.y, w: BOX_W, h: BOX_H }));
+  columnLots([27,28,29,30,31,32,33,34], COL_X.D, GRID_TOP).forEach((p) => (positions[p.n] = { x: p.x, y: p.y, w: BOX_W, h: BOX_H }));
+  columnLots([42,41,40,39,38,37,36,35], COL_X.E, GRID_TOP).forEach((p) => (positions[p.n] = { x: p.x, y: p.y, w: BOX_W, h: BOX_H }));
   columnLots([43,44,45,46,47,48,49,50,51,52], COL_X.F, GRID_TOP).forEach((p) => (positions[p.n] = { x: p.x, y: p.y, w: BOX_W, h: BOX_H }));
 
   // baris atas: lot 61 + blok 60-57 + blok 56-53 + pondok, SETIAP kumpulan
@@ -148,17 +148,14 @@ function LotBox({ n, pos, zoneCode, status, plateNumber, endDate, isDaily, onCli
   const stroke = isAvailable ? ZONE_ACCENT[zoneCode] || "#94a3b8" : isPending ? "#fbbf24" : "#475569";
   const textColor = isAvailable ? "#f8fafc" : isPending ? "#fde68a" : "#cbd5e1";
   const narrow = pos.w < 90; // kotak potret (baris atas) lebih sempit - kecilkan fon sikit
-  // Rentetan ISO penuh (dgn masa) lebih panjang drpd "YYYY-MM-DD" (10 aksara) -
-  // guna ini utk tentukan sama ada nak papar masa sekali, utk SEMUA pakej
-  // (bukan Pakej Harian sahaja) apabila data confirmed_at wujud.
-  const untilText = endDate && endDate.length > 10 ? formatShortDateTime(endDate) : formatShortDate(endDate);
+  const untilText = isDaily ? formatShortDateTime(endDate) : formatShortDate(endDate);
 
   return (
     <g
       transform={`translate(${pos.x},${pos.y})`}
-      onClick={() => onClick({ lot_number: n, zone_code: zoneCode, status })}
-      style={{ cursor: "pointer" }}
-      className="transition-opacity hover:opacity-75"
+      onClick={() => isAvailable && onClick({ lot_number: n, zone_code: zoneCode, status })}
+      style={{ cursor: isAvailable ? "pointer" : "default" }}
+      className={isAvailable ? "transition-opacity hover:opacity-75" : ""}
     >
       <rect width={pos.w} height={pos.h} rx="6" fill={fill} stroke={stroke} strokeWidth={isAvailable ? 2.5 : 1.6} />
 
@@ -222,7 +219,7 @@ export default function FloorPlan({ lots, zones, onSelectLot }) {
       <div className="flex items-center justify-between px-1 pb-2">
         <div>
           <p className="text-xs font-bold text-slate-200 tracking-wide">PETA TAPAK</p>
-          <p className="text-xs text-slate-400">Ketik mana-mana lot untuk lihat tarikh kosong &amp; tempah &middot; Leret ke kiri atau kanan untuk lihat keseluruhan</p>
+          <p className="text-xs text-slate-400">Ketik lot berwarna untuk tempah &middot; Leret ke kiri atau kanan untuk lihat keseluruhan</p>
         </div>
         <div className="flex gap-3">
           {zones.map((z) => <ZoneChip key={z.code} code={z.code} label={z.tagline} />)}
