@@ -1,5 +1,7 @@
 import { supabaseAdmin } from "../../../lib/supabaseAdmin";
 import { checkRateLimit } from "../../../lib/rateLimit";
+import { packageEndDate, STALL_ZONE } from "../../../lib/lotLabel";
+import { parseBusiness, businessIncomplete, cleanPlate, computeStallDeposit } from "../../../lib/stallBooking";
 
 // Peraturan harga (disalin daripada supabase/schema.sql jadual `packages`
 // supaya jumlah bayaran dikira semula di server - JANGAN percaya
@@ -14,17 +16,6 @@ async function getPackage(packageId) {
   return data;
 }
 
-function addMonths(dateStr, months) {
-  const d = new Date(dateStr);
-  d.setMonth(d.getMonth() + months);
-  d.setDate(d.getDate() - 1);
-  return d.toISOString().slice(0, 10);
-}
-function addDays(dateStr, days) {
-  const d = new Date(dateStr);
-  d.setDate(d.getDate() + days - 1);
-  return d.toISOString().slice(0, 10);
-}
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -53,16 +44,19 @@ export default async function handler(req, res) {
     const pkg = await getPackage(b.package_id);
     const startDate = b.start_date || new Date().toISOString().slice(0, 10);
     const qty = pkg.mode === "qty" ? Math.max(1, parseInt(b.qty) || 1) : 1;
+    const isStall = pkg.zone_code === STALL_ZONE;
 
-    // --- Kira semula harga & tarikh tamat di SERVER (jangan percaya nilai dari client) ---
-    let totalPrice, endDate;
-    if (pkg.mode === "fixed") {
-      totalPrice = Number(pkg.price);
-      endDate = addMonths(startDate, pkg.duration_months);
-    } else {
-      totalPrice = Number(pkg.price) * qty;
-      endDate = pkg.unit === "hari" ? addDays(startDate, qty) : addMonths(startDate, qty);
+    // Lot Niaga: maklumat perniagaan wajib (kenderaan pula pilihan).
+    const business = isStall ? parseBusiness(b) : null;
+    if (isStall && businessIncomplete(business)) {
+      return res.status(400).json({ error: "Sila lengkapkan maklumat perniagaan (nama, jenis, produk & waktu niaga)." });
     }
+
+    // --- Kira semula harga, deposit & tarikh tamat di SERVER (jangan percaya nilai dari client) ---
+    const deposit = isStall ? await computeStallDeposit(supabaseAdmin, pkg) : 0;
+    const rent = pkg.mode === "fixed" ? Number(pkg.price) : Number(pkg.price) * qty;
+    const totalPrice = rent + deposit;
+    const endDate = packageEndDate(pkg, startDate, qty);
 
     const { data, error } = await supabaseAdmin.rpc("create_booking", {
       payload: {
@@ -73,10 +67,10 @@ export default async function handler(req, res) {
         ic_number: b.ic_number,
         phone: b.phone,
         address: b.address,
-        vehicle_type: b.vehicle_type,
-        vehicle_brand: b.vehicle_brand,
-        vehicle_color: b.vehicle_color,
-        plate_number: b.plate_number,
+        vehicle_type: isStall ? "Kenderaan Niaga" : b.vehicle_type,
+        vehicle_brand: isStall ? (b.vehicle_brand || "-") : b.vehicle_brand,
+        vehicle_color: isStall ? (b.vehicle_color || "-") : b.vehicle_color,
+        plate_number: isStall ? cleanPlate(b.plate_number) : b.plate_number,
         qty,
         start_date: startDate,
         end_date: endDate,
@@ -99,7 +93,19 @@ export default async function handler(req, res) {
       throw error;
     }
 
-    return res.status(200).json({ booking: data });
+    let booking = data;
+    if (isStall) {
+      const { data: updated, error: upErr } = await supabaseAdmin
+        .from("bookings")
+        .update({ ...business, deposit_amount: deposit })
+        .eq("id", data.id)
+        .select("*")
+        .single();
+      if (upErr) throw upErr;
+      booking = updated;
+    }
+
+    return res.status(200).json({ booking });
   } catch (err) {
     console.error("bookings/create error:", err);
     return res.status(500).json({ error: "Gagal mencipta tempahan. Sila cuba lagi." });

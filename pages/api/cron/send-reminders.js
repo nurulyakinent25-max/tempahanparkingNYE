@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "../../../lib/supabaseAdmin";
 import { sendWhatsapp } from "../../../lib/notify";
+import { lotTitle, isStallLot } from "../../../lib/lotLabel";
 
 function fmtDateMY(dateStr) {
   return new Date(dateStr).toLocaleDateString("ms-MY", { day: "2-digit", month: "long", year: "numeric" });
@@ -24,7 +25,7 @@ export default async function handler(req, res) {
 
     const { data: bookings, error } = await supabaseAdmin
       .from("bookings")
-      .select("id, lot_number, renter_name, phone, start_date, end_date, plate_number")
+      .select("id, lot_number, renter_name, phone, start_date, end_date, plate_number, business_name, business_hours")
       .eq("status", "disahkan")
       .eq("start_date", tomorrowStr)
       .is("reminder_sent_at", null);
@@ -32,7 +33,14 @@ export default async function handler(req, res) {
 
     let sentCount = 0;
     for (const b of bookings || []) {
-      const text = [
+      const text = isStallLot(b.lot_number) ? [
+        `Peringatan Tempahan Lot Niaga`,
+        `Salam ${b.renter_name}, sewaan ${lotTitle(b.lot_number)} untuk ${b.business_name || "perniagaan anda"} bermula ESOK (${fmtDateMY(b.start_date)}).`,
+        `Waktu niaga: ${b.business_hours || "-"}`,
+        `Sila pastikan lot dibersihkan dan dikosongkan selepas setiap waktu niaga, seperti dalam perjanjian.`,
+        ``,
+        `- Nurul Yaqeen Enterprise`,
+      ].join("\n") : [
         `Peringatan Tempahan Tapak Parkir`,
         `Salam ${b.renter_name}, tempahan anda di Lot ${b.lot_number} bermula ESOK (${fmtDateMY(b.start_date)}).`,
         `Kenderaan: ${b.plate_number || "-"}`,

@@ -3,11 +3,12 @@ import {
   MapPin, Car, Lock, Search, Bell, Settings, CheckCircle2, XCircle,
   Upload, PenTool, ChevronRight, ChevronLeft, AlertCircle,
   Trash2, Eye, X, MessageCircle, Mail, ShieldCheck, Loader2, Download, Plus, Layers, FileText,
-  ZoomIn, ZoomOut, Image as ImageIcon,
+  ZoomIn, ZoomOut, Image as ImageIcon, Store, Zap,
 } from "lucide-react";
 import Head from "next/head";
 import { api, adminHeaders, printReceipt, printAgreement } from "../lib/apiClient";
 import FloorPlan from "../components/FloorPlan";
+import { lotLabel, lotTitle, isStallLot, stallFormerLots, stallDeposit, packageEndDate, STALL_ZONE } from "../lib/lotLabel";
 
 /* ============================================================
    Warna & label zon (paparan sahaja - data sebenar datang dari DB)
@@ -16,11 +17,13 @@ const ZONE_META = {
   A: { color: "blue" },
   B: { color: "teal" },
   C: { color: "amber" },
+  N: { color: "orange" },
 };
 const COLOR_MAP = {
   blue: { bg: "bg-blue-50", border: "border-blue-300", text: "text-blue-700", ring: "ring-blue-500", chip: "bg-blue-100 text-blue-700" },
   teal: { bg: "bg-teal-50", border: "border-teal-300", text: "text-teal-700", ring: "ring-teal-500", chip: "bg-teal-100 text-teal-700" },
   amber: { bg: "bg-amber-50", border: "border-amber-300", text: "text-amber-700", ring: "ring-amber-500", chip: "bg-amber-100 text-amber-700" },
+  orange: { bg: "bg-orange-50", border: "border-orange-300", text: "text-orange-700", ring: "ring-orange-500", chip: "bg-orange-100 text-orange-700" },
 };
 
 const fmtRM = (n) => `RM ${Number(n || 0).toFixed(2)}`;
@@ -45,9 +48,43 @@ function calcTotal(pkg, qty) {
   return pkg.mode === "fixed" ? Number(pkg.price) : Number(pkg.price) * Math.max(1, qty || 1);
 }
 function calcEndDate(pkg, start, qty) {
-  if (!pkg) return start;
-  if (pkg.mode === "fixed") return addMonths(start, pkg.duration_months);
-  return pkg.unit === "hari" ? addDays(start, Math.max(1, qty || 1)) : addMonths(start, Math.max(1, qty || 1));
+  return packageEndDate(pkg, start, qty);
+}
+
+// Pilihan untuk borang tempahan Lot Niaga.
+const BUSINESS_TYPES = ["Makanan & Minuman", "Pakaian & Fesyen", "Aksesori & Barangan", "Perkhidmatan", "Lain-lain"];
+const BUSINESS_HOURS = ["Pagi 7am - 12pm", "Petang 2pm - 7pm", "Malam 5pm - 11pm", "Sepanjang hari 8am - 10pm"];
+const VENDOR_DOCS = [
+  { key: "doc_ic", label: "Salinan Kad Pengenalan pemilik", required: true },
+  { key: "doc_ssm", label: "Sijil pendaftaran SSM", required: false },
+  { key: "doc_pbt", label: "Lesen / permit berniaga PBT", required: false },
+  { key: "doc_food", label: "Sijil Kursus Pengendali Makanan (F&B)", required: false },
+  { key: "doc_typhoid", label: "Bukti suntikan anti-tifoid (F&B)", required: false },
+];
+
+// Perjanjian Sewaan Lot Niaga (13 fasal) - diisi automatik daripada borang.
+function generateVendorContractText(b, pkg, settings) {
+  const deposit = Number(b.deposit_amount || 0);
+  const rent = Number(b.total_price || 0) - deposit;
+  const lotName = `${lotTitle(b.lot_number)} (bekas lot parkir ${stallFormerLots(b.lot_number)})`;
+  return [
+    `PERJANJIAN SEWAAN LOT NIAGA (GERAI)`,
+    `Perjanjian ini dibuat pada ${fmtDateMY(b.created_at || todayStr())} di antara:\n\n1. ${settings.landlord_name}, No. Kad Pengenalan ${settings.landlord_ic}, wakil kepada Nurul Yaqeen Enterprise, beralamat di Lot 7959, Jalan Anggerik, 86400 Parit Raja, Johor, yang selepas ini dirujuk sebagai "Tuan Tanah";\n\nDAN\n\n2. ${b.renter_name}, No. Kad Pengenalan: ${b.ic_number}, No. Telefon: ${b.phone}, beralamat di ${b.address}, bagi perniagaan ${b.business_name || "-"}${b.ssm_number ? ` (No. SSM: ${b.ssm_number})` : ""}, yang selepas ini dirujuk sebagai "Peniaga".`,
+    `JADUAL SEWAAN\nLot Niaga: ${lotName}\nJenis perniagaan: ${b.business_type || "-"}\nProduk dijual: ${b.products || "-"}\nPakej: ${pkg?.label || "-"}\nTempoh Sewaan: ${fmtDateMY(b.start_date)} hingga ${fmtDateMY(b.end_date)}\nWaktu Niaga: ${b.business_hours || "-"}\nSewa: ${fmtRM(rent)}\nDeposit Cagaran (dikembalikan): ${fmtRM(deposit)}\nJumlah dibayar: ${fmtRM(b.total_price)}`,
+    `1. TAFSIRAN\n"Tapak" bermaksud ${settings.site_address}. "Lot Niaga" bermaksud ruang berniaga bertanda N1 hingga N5 di Tapak, setiap satu berkeluasan bersamaan dua (2) petak parkir. "PBT" bermaksud Pihak Berkuasa Tempatan yang berkenaan.`,
+    `2. BUTIRAN LOT NIAGA DAN TUJUAN KEGUNAAN\n2.1 Tuan Tanah menyewakan Lot Niaga dalam Jadual Sewaan kepada Peniaga.\n2.2 Lot Niaga hanya boleh digunakan untuk jenis perniagaan yang diisytiharkan. Perubahan jenis perniagaan memerlukan kebenaran bertulis Tuan Tanah.\n2.3 Pemilikan sah Tapak kekal pada Tuan Tanah; Perjanjian ini hanya memberi hak penggunaan.\n2.4 Peniaga menerima Lot Niaga dalam keadaan sedia ada.`,
+    `3. TEMPOH SEWAAN DAN WAKTU NIAGA\n3.1 Tempoh Sewaan adalah seperti dalam Jadual Sewaan, kecuali ditamatkan lebih awal menurut Fasal 11.\n3.2 Peniaga hanya boleh berniaga dalam Waktu Niaga. Persediaan boleh dimulakan paling awal 30 minit sebelum, dan Lot Niaga mesti dikosongkan sepenuhnya dalam masa 30 minit selepas Waktu Niaga tamat.\n3.3 Pelanjutan hendaklah ditempah semula melalui laman tempahan, tertakluk kepada kekosongan.`,
+    `4. SEWA, DEPOSIT CAGARAN DAN BAYARAN\n4.1 Sewa dan Deposit Cagaran hendaklah dijelaskan penuh sebelum tarikh mula melalui ${b.payment_method === "online" ? "Pembayaran Online (Kad/FPX)" : `pemindahan bank ke akaun ${settings.bank_account}`}. Tempahan hanya sah selepas disahkan oleh Tuan Tanah.\n4.2 Deposit Cagaran dikembalikan dalam tempoh 14 hari selepas Tempoh Sewaan tamat dan Lot Niaga diserahkan semula dalam keadaan bersih dan baik, selepas ditolak tunggakan, kos pembersihan atau kos membaiki kerosakan yang berpunca daripada Peniaga.\n4.3 Sewa bagi tempoh yang telah ditempah tidak dikembalikan sekiranya Peniaga tidak berniaga atau menamatkan sewaan lebih awal, kecuali dipersetujui secara bertulis oleh Tuan Tanah.`,
+    `5. LESEN, PERMIT DAN PEMATUHAN UNDANG-UNDANG\n5.1 Peniaga bertanggungjawab mendapatkan dan mempamerkan lesen atau permit berniaga yang dikehendaki oleh PBT.\n5.2 Peniaga makanan dan minuman hendaklah memastikan setiap pengendali makanan telah menghadiri Kursus Pengendali Makanan dan menerima suntikan anti-tifoid, serta mematuhi undang-undang kebersihan makanan yang berkuat kuasa.\n5.3 Sebarang dakwaan halal, harga atau kualiti produk adalah tanggungjawab Peniaga.\n5.4 Sebarang kompaun, denda atau tindakan pihak berkuasa berpunca daripada perniagaan Peniaga ditanggung sepenuhnya oleh Peniaga.`,
+    `6. STRUKTUR, PERALATAN DAN UTILITI\n6.1 Hanya struktur mudah alih (kanopi, meja, troli atau kenderaan niaga) dibenarkan. Struktur kekal, binaan, penggerudian, simen atau pacakan ke permukaan Tapak adalah dilarang.\n6.2 Kanopi dan peralatan mesti berada dalam sempadan Lot Niaga dan diikat dengan selamat.\n6.3 Bekalan elektrik dan air tidak disediakan kecuali dipersetujui secara bertulis. Generator dibenarkan jika bunyi dan asapnya tidak mengganggu pengguna Tapak.${b.needs_electricity ? " (Peniaga telah menyatakan keperluan elektrik - tertakluk kepada persetujuan bertulis Tuan Tanah.)" : ""}\n6.4 Peniaga yang memasak menggunakan gas hendaklah memastikan tong gas, hos dan regulator dalam keadaan baik, serta menyediakan sekurang-kurangnya satu (1) alat pemadam api yang berfungsi.`,
+    `7. KEBERSIHAN DAN PENGURUSAN SISA\n7.1 Lot Niaga dan kawasan sekelilingnya mesti bersih sepanjang dan selepas Waktu Niaga.\n7.2 Peniaga hendaklah membawa keluar atau membuang sendiri semua sampah di tempat yang sah.\n7.3 Minyak, sisa makanan dan air basuhan dilarang dibuang ke permukaan Tapak, longkang atau kawasan landskap.\n7.4 Jika gagal, Tuan Tanah berhak membersihkan dan menolak kosnya daripada Deposit Cagaran.`,
+    `8. KESELAMATAN, KETENTERAMAN DAN LALU LINTAS\n8.1 Peniaga, pekerja dan pelanggannya tidak boleh menghalang laluan kenderaan, pintu masuk/keluar atau petak parkir penyewa lain.\n8.2 Pelanggan Peniaga tidak dibenarkan meletak kenderaan di petak parkir yang telah disewa pihak lain.\n8.3 Peniaga hendaklah mengawal tahap bunyi dan tidak menimbulkan gangguan.\n8.4 Penjualan barangan terlarang, tiruan atau tidak berlesen adalah dilarang sama sekali.`,
+    `9. LARANGAN\nPeniaga tidak dibenarkan: (a) menyewakan semula, berkongsi atau memindahkan Lot Niaga tanpa persetujuan bertulis Tuan Tanah; (b) bermalam di Lot Niaga; (c) meninggalkan gerai, kenderaan atau barangan di luar Waktu Niaga tanpa kebenaran; (d) menggunakan ruang melebihi sempadan Lot Niaga; (e) memasang papan iklan di luar Lot Niaga tanpa kebenaran.`,
+    `10. LIABILITI DAN TANGGUNG RUGI\n10.1 Peniaga bertanggungjawab sepenuhnya ke atas barangan, peralatan, pekerja dan pelanggannya.\n10.2 Tuan Tanah tidak bertanggungjawab ke atas kehilangan, kecurian, kerosakan, kecederaan atau kerugian perniagaan di Tapak, termasuk akibat cuaca atau perbuatan pihak ketiga.\n10.3 Peniaga menanggung rugi Tuan Tanah terhadap sebarang tuntutan pihak ketiga yang berpunca daripada perniagaan, produk atau kecuaian Peniaga.\n10.4 Kerosakan pada Tapak yang disebabkan oleh Peniaga hendaklah dibaiki atau diganti rugi oleh Peniaga.`,
+    `11. PENAMATAN\n11.1 Bagi pakej bulanan, mana-mana pihak boleh menamatkan Perjanjian ini dengan notis bertulis (termasuk WhatsApp atau e-mel) sekurang-kurangnya 14 hari awal.\n11.2 Pakej harian dan mingguan tidak boleh ditamatkan awal dengan bayaran balik.\n11.3 Tuan Tanah berhak menamatkan Perjanjian serta-merta, tanpa bayaran balik sewa, jika Peniaga melanggar terma secara serius atau berulang, atau gagal membayar sewa.\n11.4 Selepas penamatan atau tamat Tempoh Sewaan, Lot Niaga mesti dikosongkan dalam masa 24 jam; barangan yang ditinggalkan boleh dialihkan atas kos dan risiko Peniaga.`,
+    `12. TEMPAHAN DAN TANDATANGAN DALAM TALIAN\n12.1 Tandatangan elektronik Peniaga dan penandaan kotak persetujuan semasa tempahan mempunyai kesan yang sama seperti tandatangan bertulis, selaras dengan Akta Perdagangan Elektronik 2006.\n12.2 Perjanjian ini berkuat kuasa apabila tempahan disahkan oleh Tuan Tanah.\n12.3 Peniaga mengesahkan semua maklumat dan dokumen yang dikemukakan adalah benar; maklumat palsu membolehkan Tuan Tanah membatalkan tempahan serta-merta.`,
+    `13. PERUNTUKAN AM\n13.1 Pindaan hendaklah dibuat secara bertulis dan dipersetujui kedua-dua pihak.\n13.2 Notis boleh dihantar melalui WhatsApp, e-mel atau alamat yang didaftarkan semasa tempahan.\n13.3 Perjanjian ini tertakluk kepada undang-undang Malaysia.\n13.4 Jika mana-mana peruntukan didapati tidak sah, peruntukan selebihnya kekal berkuat kuasa.`,
+  ].join("\n\n");
 }
 
 function resizeImage(file, maxWidth = 900, quality = 0.72) {
@@ -69,6 +106,20 @@ function resizeImage(file, maxWidth = 900, quality = 0.72) {
     reader.onerror = reject;
     reader.readAsDataURL(file);
   });
+}
+
+// Dokumen peniaga: gambar dikecilkan; PDF dihantar seadanya (had 5MB).
+function readDocFile(file) {
+  if (file.type === "application/pdf") {
+    if (file.size > 5 * 1024 * 1024) return Promise.reject(new Error("PDF melebihi 5MB."));
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => resolve(e.target.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+  return resizeImage(file, 1400, 0.78);
 }
 
 function generateContractText(b, pkg, settings) {
@@ -234,7 +285,9 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
   // Tempoh pengecualian sementara: Pakej Harian boleh ditempah utk SEMUA
   // zon (bukan Zon C sahaja) jika admin tetapkan tempoh di Tetapan.
   const dailyOverrideActive = !!(settings.daily_override_start && settings.daily_override_end);
-  const availablePkgs = packages.filter((p) => p.zone_code === lot.zone_code || (dailyOverrideActive && p.id === "harian"));
+  // Lot Niaga (gerai N1-N5): borang khas peniaga, pakej niaga sahaja.
+  const isStall = lot.zone_code === STALL_ZONE;
+  const availablePkgs = packages.filter((p) => p.zone_code === lot.zone_code || (dailyOverrideActive && p.id === "harian" && !isStall));
 
   // Tarikh yang SUDAH ditempah untuk lot ini - dipapar di Langkah 1 supaya
   // pelanggan boleh terus nampak tarikh mana yang kosong, macam tempahan hotel.
@@ -255,6 +308,10 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
   const [qtyInput, setQtyInput] = useState("1");
   const [startDate, setStartDate] = useState(initialStartDate || todayStr());
   const [form, setForm] = useState({ renterName: "", ic: "", phone: "", address: "", vehicleType: "Kereta", vehicleBrand: "", vehicleColor: "", plateNumber: "" });
+  const [biz, setBiz] = useState({ businessName: "", businessType: BUSINESS_TYPES[0], products: "", ssmNumber: "", businessHours: BUSINESS_HOURS[2], needsElectricity: false });
+  const updateBiz = (k, v) => setBiz((x) => ({ ...x, [k]: v }));
+  const [docs, setDocs] = useState({}); // { doc_ic: dataUrl, ... }
+  const [docBusy, setDocBusy] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("transfer");
   const [paymentRef, setPaymentRef] = useState("");
   const [proofImage, setProofImage] = useState(null);
@@ -266,7 +323,9 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
 
-  const totalPrice = calcTotal(pkg, qty);
+  const rentPrice = calcTotal(pkg, qty);
+  const depositAmount = isStall ? stallDeposit(pkg, settings) : 0;
+  const totalPrice = rentPrice + depositAmount;
   const endDate = calcEndDate(pkg, startDate, qty);
   const updateForm = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -315,7 +374,30 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
     setProofUploading(false);
   };
 
-  const canGoStep3 = form.renterName && form.ic.length === 12 && form.phone.length >= 9 && form.address && form.vehicleBrand && form.vehicleColor && form.plateNumber;
+  const handleDocFile = (key) => async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setDocBusy(key);
+    try { const dataUrl = await readDocFile(file); setDocs((d) => ({ ...d, [key]: dataUrl })); }
+    catch (err) { setError(err?.message === "PDF melebihi 5MB." ? "Fail PDF melebihi 5MB. Sila guna fail lebih kecil." : "Gagal memproses dokumen. Sila guna gambar (JPG/PNG) atau PDF."); }
+    setDocBusy("");
+  };
+
+  const ownerOk = form.renterName && form.ic.length === 12 && form.phone.length >= 9 && form.address;
+  const canGoStep3 = isStall
+    ? !!(ownerOk && biz.businessName && biz.businessType && biz.products && biz.businessHours && docs.doc_ic)
+    : !!(ownerOk && form.vehicleBrand && form.vehicleColor && form.plateNumber);
+
+  // Data untuk jana kontrak (pratonton & simpanan).
+  const contractData = {
+    lot_number: lot.lot_number, start_date: startDate, end_date: endDate, total_price: totalPrice, deposit_amount: depositAmount,
+    renter_name: form.renterName, ic_number: form.ic, phone: form.phone, address: form.address,
+    vehicle_type: form.vehicleType, vehicle_brand: form.vehicleBrand, vehicle_color: form.vehicleColor,
+    plate_number: form.plateNumber, payment_method: paymentMethod,
+    business_name: biz.businessName, business_type: biz.businessType, products: biz.products,
+    ssm_number: biz.ssmNumber, business_hours: biz.businessHours, needs_electricity: biz.needsElectricity,
+  };
+  const makeContract = (b) => (isStall ? generateVendorContractText(b, pkg, settings) : generateContractText(b, pkg, settings));
   const canGoStep4 = paymentMethod === "online" ? true : !!proofImage;
   const canSubmit = agree && !!signature;
 
@@ -324,13 +406,7 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
     if (!canSubmit) { setError("Sila lengkapkan tandatangan dan bersetuju dengan terma."); return; }
     setSubmitting(true);
     try {
-      const previewBooking = {
-        lot_number: lot.lot_number, start_date: startDate, end_date: endDate, total_price: totalPrice,
-        renter_name: form.renterName, ic_number: form.ic, phone: form.phone, address: form.address,
-        vehicle_type: form.vehicleType, vehicle_brand: form.vehicleBrand, vehicle_color: form.vehicleColor,
-        plate_number: form.plateNumber, payment_method: paymentMethod,
-      };
-      const contractText = generateContractText(previewBooking, pkg, settings);
+      const contractText = makeContract(contractData);
 
       const { booking } = await api.post("/api/bookings/create", {
         lot_number: lot.lot_number,
@@ -347,9 +423,23 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
         start_date: startDate,
         payment_method: paymentMethod,
         contract_text: contractText,
+        ...(isStall ? {
+          business_name: biz.businessName,
+          business_type: biz.businessType,
+          products: biz.products,
+          ssm_number: biz.ssmNumber,
+          business_hours: biz.businessHours,
+          needs_electricity: biz.needsElectricity,
+        } : {}),
       });
 
       await api.post("/api/upload", { bookingId: booking.id, type: "signature", dataUrl: signature });
+      // Dokumen peniaga dimuat naik SEBELUM bukti bayaran (bukti bayaran mencetuskan notifikasi admin).
+      if (isStall) {
+        for (const d of VENDOR_DOCS) {
+          if (docs[d.key]) await api.post("/api/upload", { bookingId: booking.id, type: d.key, dataUrl: docs[d.key] });
+        }
+      }
       if (paymentMethod === "transfer" && proofImage) {
         await api.post("/api/upload", { bookingId: booking.id, type: "proof", dataUrl: proofImage });
       }
@@ -371,10 +461,10 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
   if (result) {
     const adminLink = `${typeof window !== "undefined" ? window.location.origin : ""}?admin=1`;
     const waMsg = encodeURIComponent(
-      `Tempahan baru diterima!\nLot: ${result.lot_number} (${zone.name})\nPenyewa: ${form.renterName}\nTelefon: ${form.phone}\nPakej: ${pkg.label}\nJumlah: ${fmtRM(totalPrice)}\nKaedah bayaran: Pindahan Bank\n\nSila semak & sahkan tempahan ini:\n${adminLink}`
+      `Tempahan baru diterima!\n${lotTitle(result.lot_number)} (${zone.name})\nPenyewa: ${form.renterName}\n${isStall ? `Perniagaan: ${biz.businessName}\n` : ""}Telefon: ${form.phone}\nPakej: ${pkg.label}\nJumlah: ${fmtRM(totalPrice)}\nKaedah bayaran: Pindahan Bank\n\nSila semak & sahkan tempahan ini:\n${adminLink}`
     );
     const waLink = settings.admin_whatsapp ? `https://wa.me/${settings.admin_whatsapp}?text=${waMsg}` : null;
-    const mailLink = settings.admin_email ? `mailto:${settings.admin_email}?subject=${encodeURIComponent("Tempahan Baru - Lot " + result.lot_number)}&body=${waMsg}` : null;
+    const mailLink = settings.admin_email ? `mailto:${settings.admin_email}?subject=${encodeURIComponent("Tempahan Baru - " + lotTitle(result.lot_number))}&body=${waMsg}` : null;
 
     return (
       <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
@@ -382,7 +472,7 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
           <div className="flex flex-col items-center text-center mb-4">
             <CheckCircle2 className="text-green-600 mb-2" size={40} />
             <h3 className="font-bold text-lg text-slate-800">Tempahan Dihantar!</h3>
-            <p className="text-sm text-slate-500 mt-1">Lot {result.lot_number} kini "Menunggu Pengesahan Admin". Sila selesaikan pindahan bank &amp; tunggu admin sahkan bukti pembayaran.</p>
+            <p className="text-sm text-slate-500 mt-1">{lotTitle(result.lot_number)} kini "Menunggu Pengesahan Admin". Sila selesaikan pindahan bank &amp; tunggu admin sahkan bukti pembayaran.</p>
           </div>
           <div className="bg-slate-50 rounded-lg p-3 text-sm mb-4 space-y-1">
             <div className="flex justify-between"><span className="text-slate-500">Rujukan Tempahan</span><span className="font-mono font-semibold">{result.id}</span></div>
@@ -402,13 +492,13 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
           </div>
           {(!waLink || !mailLink) && <p className="text-[11px] text-amber-600 mb-3">Admin belum isi No. WhatsApp/emel di Tetapan.</p>}
           <button
-            onClick={() => printReceipt({ ...result, renter_name: form.renterName, package_label: pkg.label, total_price: totalPrice })}
+            onClick={() => printReceipt({ ...result, renter_name: form.renterName, package_label: pkg.label, total_price: totalPrice, deposit_amount: depositAmount, business_name: isStall ? biz.businessName : null })}
             className="w-full py-2.5 rounded-lg border border-slate-300 text-slate-700 font-medium mb-2 flex items-center justify-center gap-2"
           >
             <Download size={16} /> Muat Turun / Cetak Resit
           </button>
           <button
-            onClick={() => printAgreement({ contractText: generateContractText(result, pkg, settings), signatureDataUrl: signature, lotNumber: result.lot_number })}
+            onClick={() => printAgreement({ contractText: result.contract_text || makeContract({ ...contractData, ...result }), signatureDataUrl: signature, lotNumber: result.lot_number })}
             className="w-full py-2.5 rounded-lg border border-slate-300 text-slate-700 font-medium mb-2 flex items-center justify-center gap-2"
           >
             <FileText size={16} /> Muat Turun Surat Perjanjian
@@ -425,14 +515,15 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
         <div className="flex items-center justify-between p-4 border-b">
           <div>
             <h3 className="font-bold text-slate-800 flex items-center gap-2">
-              Tempah Lot {lot.lot_number}
+              {isStall && <Store size={17} className="text-orange-500" />}
+              Tempah {lotTitle(lot.lot_number)}
               {lot.status !== "available" && (
                 <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber-100 text-amber-700">
                   {lot.status === "occupied" ? "Disewa hari ini" : "Menunggu pengesahan hari ini"}
                 </span>
               )}
             </h3>
-            <p className="text-xs text-slate-500">{zone.name} · {zone.tagline}</p>
+            <p className="text-xs text-slate-500">{isStall ? `Zon Niaga · bekas lot parkir ${stallFormerLots(lot.lot_number)} · tepi Jalan Pangsapuri Desa Siswa` : `${zone.name} · ${zone.tagline}`}</p>
           </div>
           <button onClick={onClose} aria-label="Tutup"><X size={20} className="text-slate-400" /></button>
         </div>
@@ -448,7 +539,7 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
               )}
 
               <div>
-                <label className="text-sm font-medium text-slate-700">Pilih Pakej</label>
+                <label className="text-sm font-medium text-slate-700">{isStall ? "Pilih Pakej Niaga" : "Pilih Pakej"}</label>
                 <div className="grid grid-cols-1 gap-2 mt-1.5">
                   {availablePkgs.map((p) => {
                     const isOverrideOption = p.id === "harian" && p.zone_code !== lot.zone_code;
@@ -505,6 +596,12 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
 
               <div className="bg-slate-50 rounded-lg p-3 text-sm space-y-1">
                 <div className="flex justify-between"><span className="text-slate-500">Tarikh Tamat</span><span>{fmtDateMY(endDate)}</span></div>
+                {isStall && (
+                  <>
+                    <div className="flex justify-between"><span className="text-slate-500">Sewa</span><span>{fmtRM(rentPrice)}</span></div>
+                    <div className="flex justify-between"><span className="text-slate-500">Deposit cagaran <span className="text-[10px] text-green-600">(dikembalikan)</span></span><span>{fmtRM(depositAmount)}</span></div>
+                  </>
+                )}
                 <div className="flex justify-between font-semibold"><span className="text-slate-600">Jumlah Perlu Bayar</span><span>{fmtRM(totalPrice)}</span></div>
               </div>
               <p className="text-xs text-slate-400">Pembayaran perlu dijelaskan penuh mengikut jumlah pakej di atas — tiada bayaran ansuran/separa.</p>
@@ -529,7 +626,76 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
             </div>
           )}
 
-          {step === 2 && (
+          {step === 2 && isStall && (
+            <div className="space-y-3">
+              <p className="text-xs font-bold text-slate-700 uppercase tracking-wide">Maklumat Pemilik</p>
+              <input placeholder="Nama Penuh (seperti dalam KP)" value={form.renterName} onChange={(e) => updateForm("renterName", e.target.value.toUpperCase())} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              <div>
+                <input placeholder="No. Kad Pengenalan (12 digit, tanpa sengkang)" value={form.ic} inputMode="numeric" pattern="[0-9]*" maxLength={12}
+                  onChange={(e) => updateForm("ic", e.target.value.replace(/[^0-9]/g, "").slice(0, 12))}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                {form.ic && form.ic.length !== 12 && <p className="text-[11px] text-amber-600 mt-1">No. KP mesti tepat 12 digit ({form.ic.length}/12)</p>}
+              </div>
+              <input placeholder="No. Telefon (WhatsApp)" value={form.phone} inputMode="numeric" pattern="[0-9]*"
+                onChange={(e) => updateForm("phone", e.target.value.replace(/[^0-9]/g, ""))} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              <textarea placeholder="Alamat" value={form.address} onChange={(e) => updateForm("address", e.target.value.toUpperCase())} rows={2} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+
+              <p className="text-xs font-bold text-slate-700 uppercase tracking-wide pt-1">Maklumat Perniagaan</p>
+              <input placeholder="Nama Perniagaan / Gerai" value={biz.businessName} onChange={(e) => updateBiz("businessName", e.target.value.toUpperCase())} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              <div className="grid grid-cols-2 gap-3">
+                <input placeholder="No. SSM (jika ada)" value={biz.ssmNumber} onChange={(e) => updateBiz("ssmNumber", e.target.value.toUpperCase())} className="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                <select aria-label="Jenis perniagaan" value={biz.businessType} onChange={(e) => updateBiz("businessType", e.target.value)} className="border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                  {BUSINESS_TYPES.map((t) => <option key={t}>{t}</option>)}
+                </select>
+              </div>
+              <input placeholder="Produk / barang dijual (cth. burger, air balang)" value={biz.products} onChange={(e) => updateBiz("products", e.target.value.toUpperCase())} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              <div>
+                <label className="text-xs font-medium text-slate-600">Waktu berniaga</label>
+                <div className="grid grid-cols-2 gap-2 mt-1">
+                  {BUSINESS_HOURS.map((h) => (
+                    <button key={h} type="button" onClick={() => updateBiz("businessHours", h)}
+                      className={`py-2 px-2 rounded-lg border text-xs ${biz.businessHours === h ? "border-orange-500 bg-orange-50 font-semibold text-orange-700" : "border-slate-200 text-slate-600"}`}>{h}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <input placeholder="No. Plat kenderaan niaga (jika ada)" value={form.plateNumber} onChange={(e) => updateForm("plateNumber", e.target.value.toUpperCase())} className="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                <label className="flex items-center gap-2 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-700">
+                  <input type="checkbox" checked={biz.needsElectricity} onChange={(e) => updateBiz("needsElectricity", e.target.checked)} />
+                  <Zap size={13} className="text-amber-500" /> Perlu bekalan elektrik
+                </label>
+              </div>
+              {biz.needsElectricity && <p className="text-[11px] text-amber-600 -mt-1">Bekalan elektrik tidak disediakan secara standard &mdash; tertakluk kepada persetujuan admin.</p>}
+
+              <div className="rounded-lg border border-orange-200 bg-orange-50 p-2.5 space-y-1.5">
+                <p className="text-[11px] font-semibold text-orange-800">Dokumen sokongan (gambar JPG/PNG atau PDF, maks 5MB)</p>
+                {VENDOR_DOCS.map((d) => (
+                  <div key={d.key} className="flex items-center justify-between gap-2 text-[11px] bg-white rounded border border-orange-100 px-2 py-1.5">
+                    <span className="text-slate-700">{d.label} {d.required ? <b className="text-red-600">(wajib)</b> : <span className="text-slate-400">(jika ada)</span>}</span>
+                    <label className={`shrink-0 flex items-center gap-1 cursor-pointer ${docs[d.key] ? "text-green-600" : "text-slate-500"}`}>
+                      {docBusy === d.key ? <Loader2 size={12} className="animate-spin" /> : docs[d.key] ? <CheckCircle2 size={12} /> : <Upload size={12} />}
+                      {docs[d.key] ? "dimuat naik" : "muat naik"}
+                      <input type="file" accept="image/*,application/pdf" className="hidden" onChange={handleDocFile(d.key)} />
+                    </label>
+                  </div>
+                ))}
+                <div className="flex items-center justify-between text-[11px] bg-white rounded border border-orange-100 px-2 py-1.5">
+                  <span className="text-slate-700">Bukti bayaran sewa &amp; deposit <b className="text-red-600">(wajib)</b></span>
+                  <span className="text-slate-400 shrink-0">di Langkah 3</span>
+                </div>
+              </div>
+              <p className="text-[10.5px] text-slate-400 leading-relaxed">
+                Maklumat &amp; dokumen digunakan semata-mata untuk pengesahan tempahan &amp; perjanjian sewaan, dan tidak dikongsi dengan pihak ketiga.
+              </p>
+              <div className="flex gap-2 pt-2">
+                <button onClick={() => setStep(1)} className="flex-1 py-2.5 rounded-lg border border-slate-300 text-slate-600 font-medium flex items-center justify-center gap-1"><ChevronLeft size={16} /> Kembali</button>
+                <button disabled={!canGoStep3} onClick={() => setStep(3)} className={`flex-1 py-2.5 rounded-lg font-medium flex items-center justify-center gap-1 ${canGoStep3 ? "bg-blue-600 text-white" : "bg-slate-200 text-slate-400"}`}>Seterusnya <ChevronRight size={16} /></button>
+              </div>
+              {!docs.doc_ic && <p className="text-[11px] text-slate-400 text-center -mt-1">Salinan Kad Pengenalan wajib dimuat naik sebelum meneruskan.</p>}
+            </div>
+          )}
+
+          {step === 2 && !isStall && (
             <div className="space-y-3">
               <input placeholder="Nama Penuh" value={form.renterName} onChange={(e) => updateForm("renterName", e.target.value.toUpperCase())} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
               <div>
@@ -639,10 +805,7 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
             <div className="space-y-3">
               <p className="text-xs text-slate-500">Semak kontrak sewa yang dijana automatik di bawah, kemudian tandatangan untuk mengesahkan.</p>
               <div className="border border-slate-200 rounded-lg p-3 max-h-48 overflow-y-auto text-[11px] leading-relaxed text-slate-600 whitespace-pre-wrap bg-slate-50">
-                {generateContractText(
-                  { lot_number: lot.lot_number, start_date: startDate, end_date: endDate, total_price: totalPrice, renter_name: form.renterName, ic_number: form.ic, phone: form.phone, address: form.address, vehicle_type: form.vehicleType, vehicle_brand: form.vehicleBrand, vehicle_color: form.vehicleColor, plate_number: form.plateNumber, payment_method: paymentMethod },
-                  pkg, settings
-                )}
+                {makeContract(contractData)}
               </div>
               <div>
                 <label className="text-sm font-medium text-slate-700 flex items-center gap-1 mb-1"><PenTool size={15} /> Tandatangan Elektronik</label>
@@ -650,7 +813,9 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
               </div>
               <label className="flex items-start gap-2 text-xs text-slate-600">
                 <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5" />
-                Saya faham dan bersetuju dengan terma dan syarat perjanjian sewaan tapak parkir di atas.
+                {isStall
+                  ? "Saya telah membaca dan bersetuju dengan semua terma Perjanjian Sewaan Lot Niaga di atas, dan mengesahkan maklumat & dokumen yang diberi adalah benar."
+                  : "Saya faham dan bersetuju dengan terma dan syarat perjanjian sewaan tapak parkir di atas."}
               </label>
               <div className="flex gap-2 pt-1">
                 <button onClick={() => setStep(3)} className="flex-1 py-2.5 rounded-lg border border-slate-300 text-slate-600 font-medium flex items-center justify-center gap-1"><ChevronLeft size={16} /> Kembali</button>
@@ -713,7 +878,7 @@ function LookupBooking({ onClose }) {
           {results && results.map((r) => (
             <div key={r.id} className="border border-slate-200 rounded-lg p-3">
               <div className="flex items-center justify-between">
-                <p className="text-sm font-medium text-slate-800">Lot {r.lot_number} · {r.package_id}</p>
+                <p className="text-sm font-medium text-slate-800">{lotTitle(r.lot_number)} · {r.package_id}</p>
                 <span className={`text-xs px-2 py-0.5 rounded ${statusLabel(r.status).color}`}>{statusLabel(r.status).text}</span>
               </div>
               <p className="text-xs text-slate-400 mt-1">{fmtDateMY(r.start_date)} - {fmtDateMY(r.end_date)} · {fmtRM(r.total_price)} · Bayaran: {r.payment_status}</p>
@@ -730,11 +895,26 @@ function LookupBooking({ onClose }) {
    AdminDashboard
    ============================================================ */
 function ManualBookingForm({ adminSecret, zones, packages, lots, settings, onDone }) {
+  // Tempah Manual: lot parkir DAN Lot Niaga (peniaga walk-in).
   const availableLots = lots.filter((l) => l.status === "available").sort((a, b) => a.lot_number - b.lot_number);
   const [lotNumber, setLotNumber] = useState("");
   const selectedLot = availableLots.find((l) => l.lot_number === Number(lotNumber));
+  const isStall = selectedLot?.zone_code === STALL_ZONE;
   const dailyOverrideActive = !!(settings?.daily_override_start && settings?.daily_override_end);
-  const zonePkgs = selectedLot ? packages.filter((p) => p.zone_code === selectedLot.zone_code || (dailyOverrideActive && p.id === "harian")) : [];
+  const zonePkgs = selectedLot ? packages.filter((p) => p.zone_code === selectedLot.zone_code || (dailyOverrideActive && p.id === "harian" && !isStall)) : [];
+  const emptyBiz = { businessName: "", businessType: BUSINESS_TYPES[0], products: "", ssmNumber: "", businessHours: BUSINESS_HOURS[2], needsElectricity: false };
+  const [biz, setBiz] = useState(emptyBiz);
+  const updateBiz = (k, v) => setBiz((x) => ({ ...x, [k]: v }));
+  const [docs, setDocs] = useState({});
+  const [docBusy, setDocBusy] = useState("");
+  const handleDocFile = (key) => async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setDocBusy(key);
+    try { const dataUrl = await readDocFile(file); setDocs((d) => ({ ...d, [key]: dataUrl })); }
+    catch (err) { setError(err?.message === "PDF melebihi 5MB." ? "Fail PDF melebihi 5MB." : "Gagal memproses dokumen."); }
+    setDocBusy("");
+  };
   const [pkgId, setPkgId] = useState("");
   const pkg = zonePkgs.find((p) => p.id === pkgId);
   const [qty, setQty] = useState(1);
@@ -770,11 +950,16 @@ function ManualBookingForm({ adminSecret, zones, packages, lots, settings, onDon
       rangeStart < settings.daily_override_start || rangeEnd > settings.daily_override_end);
 
   const updateForm = (k, v) => setForm((f) => ({ ...f, [k]: v }));
-  const totalPrice = pkg ? calcTotal(pkg, qty) : 0;
+  const rentPrice = pkg ? calcTotal(pkg, qty) : 0;
+  const depositAmount = isStall && pkg ? stallDeposit(pkg, settings) : 0;
+  const totalPrice = rentPrice + depositAmount;
   const endDate = pkg ? calcEndDate(pkg, startDate, qty) : startDate;
 
+  const detailsOk = isStall
+    ? !!(biz.businessName && biz.businessType && biz.products && biz.businessHours)
+    : !!(form.vehicleBrand && form.vehicleColor && form.plateNumber);
   const canSubmit = selectedLot && pkg && form.renterName && form.ic.length === 12 && form.phone.length >= 9 &&
-    form.address && form.vehicleBrand && form.vehicleColor && form.plateNumber &&
+    form.address && detailsOk &&
     (!isDailyPkg || (rangeStart && rangeEnd)) && !overrideDateInvalid;
 
   const handleSubmit = async () => {
@@ -782,7 +967,22 @@ function ManualBookingForm({ adminSecret, zones, packages, lots, settings, onDon
     if (!canSubmit) { setError("Sila lengkapkan semua ruangan."); return; }
     setSubmitting(true);
     try {
-      await api.post("/api/admin/bookings/create-manual", {
+      const vendorFields = isStall ? {
+        business_name: biz.businessName,
+        business_type: biz.businessType,
+        products: biz.products,
+        ssm_number: biz.ssmNumber,
+        business_hours: biz.businessHours,
+        needs_electricity: biz.needsElectricity,
+        contract_text: generateVendorContractText({
+          lot_number: selectedLot.lot_number, start_date: startDate, end_date: endDate, total_price: totalPrice, deposit_amount: depositAmount,
+          renter_name: form.renterName, ic_number: form.ic, phone: form.phone, address: form.address, payment_method: paymentMethod,
+          business_name: biz.businessName, business_type: biz.businessType, products: biz.products, ssm_number: biz.ssmNumber,
+          business_hours: biz.businessHours, needs_electricity: biz.needsElectricity,
+        }, pkg, settings),
+      } : {};
+      const { booking } = await api.post("/api/admin/bookings/create-manual", {
+        ...vendorFields,
         lot_number: selectedLot.lot_number,
         package_id: pkg.id,
         renter_name: form.renterName,
@@ -797,9 +997,16 @@ function ManualBookingForm({ adminSecret, zones, packages, lots, settings, onDon
         start_date: startDate,
         payment_method: paymentMethod,
       }, adminHeaders(adminSecret));
+      // Dokumen peniaga (pilihan untuk walk-in) - dimuat naik sebagai admin.
+      if (isStall && booking?.id) {
+        for (const d of VENDOR_DOCS) {
+          if (docs[d.key]) await api.post("/api/upload", { bookingId: booking.id, type: d.key, dataUrl: docs[d.key] }, adminHeaders(adminSecret));
+        }
+      }
       setForm({ renterName: "", ic: "", phone: "", address: "", vehicleType: "Kereta", vehicleBrand: "", vehicleColor: "", plateNumber: "" });
+      setBiz(emptyBiz); setDocs({});
       setLotNumber(""); setPkgId(""); setQty(1);
-      onDone && onDone(`Lot ${selectedLot.lot_number} berjaya didaftarkan untuk ${form.renterName}.`);
+      onDone && onDone(`${lotTitle(selectedLot.lot_number)} berjaya didaftarkan untuk ${form.renterName}.`);
     } catch (e) {
       setError(e.message || "Gagal mencipta tempahan.");
     }
@@ -816,7 +1023,7 @@ function ManualBookingForm({ adminSecret, zones, packages, lots, settings, onDon
         <select value={lotNumber} onChange={(e) => { setLotNumber(e.target.value); setPkgId(""); setRangeStart(null); setRangeEnd(null); }} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm mt-1">
           <option value="">Pilih lot...</option>
           {availableLots.map((l) => (
-            <option key={l.lot_number} value={l.lot_number}>Lot {l.lot_number} ({zones.find((z) => z.code === l.zone_code)?.name})</option>
+            <option key={l.lot_number} value={l.lot_number}>{lotTitle(l.lot_number)} ({zones.find((z) => z.code === l.zone_code)?.name})</option>
           ))}
         </select>
       </div>
@@ -864,9 +1071,17 @@ function ManualBookingForm({ adminSecret, zones, packages, lots, settings, onDon
       )}
 
       {pkg && (
-        <div className="bg-slate-50 rounded-lg p-2.5 text-xs flex justify-between">
-          <span className="text-slate-500">Jumlah ({fmtDateMY(startDate)} - {fmtDateMY(endDate)})</span>
-          <span className="font-semibold">{fmtRM(totalPrice)}</span>
+        <div className="bg-slate-50 rounded-lg p-2.5 text-xs space-y-1">
+          {isStall && (
+            <>
+              <div className="flex justify-between"><span className="text-slate-500">Sewa</span><span>{fmtRM(rentPrice)}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">Deposit cagaran (dikembalikan)</span><span>{fmtRM(depositAmount)}</span></div>
+            </>
+          )}
+          <div className="flex justify-between">
+            <span className="text-slate-500">Jumlah ({fmtDateMY(startDate)} - {fmtDateMY(endDate)})</span>
+            <span className="font-semibold">{fmtRM(totalPrice)}</span>
+          </div>
         </div>
       )}
 
@@ -876,6 +1091,43 @@ function ManualBookingForm({ adminSecret, zones, packages, lots, settings, onDon
       <input placeholder="No. Telefon" value={form.phone} inputMode="numeric"
         onChange={(e) => updateForm("phone", e.target.value.replace(/[^0-9]/g, ""))} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
       <textarea placeholder="Alamat" value={form.address} onChange={(e) => updateForm("address", e.target.value.toUpperCase())} rows={2} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+      {isStall && (
+        <div className="space-y-3 rounded-lg border border-orange-200 bg-orange-50/50 p-3">
+          <p className="text-xs font-semibold text-orange-800">Maklumat Perniagaan (Lot Niaga)</p>
+          <input placeholder="Nama Perniagaan / Gerai" value={biz.businessName} onChange={(e) => updateBiz("businessName", e.target.value.toUpperCase())} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          <div className="grid grid-cols-2 gap-3">
+            <input placeholder="No. SSM (jika ada)" value={biz.ssmNumber} onChange={(e) => updateBiz("ssmNumber", e.target.value.toUpperCase())} className="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            <select aria-label="Jenis perniagaan" value={biz.businessType} onChange={(e) => updateBiz("businessType", e.target.value)} className="border border-slate-300 rounded-lg px-3 py-2 text-sm">
+              {BUSINESS_TYPES.map((t) => <option key={t}>{t}</option>)}
+            </select>
+          </div>
+          <input placeholder="Produk / barang dijual" value={biz.products} onChange={(e) => updateBiz("products", e.target.value.toUpperCase())} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          <div className="grid grid-cols-2 gap-3">
+            <select aria-label="Waktu berniaga" value={biz.businessHours} onChange={(e) => updateBiz("businessHours", e.target.value)} className="border border-slate-300 rounded-lg px-3 py-2 text-sm">
+              {BUSINESS_HOURS.map((h) => <option key={h}>{h}</option>)}
+            </select>
+            <input placeholder="No. Plat (jika ada)" value={form.plateNumber} onChange={(e) => updateForm("plateNumber", e.target.value.toUpperCase())} className="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <label className="flex items-center gap-2 text-xs text-slate-700">
+            <input type="checkbox" checked={biz.needsElectricity} onChange={(e) => updateBiz("needsElectricity", e.target.checked)} /> Perlu bekalan elektrik
+          </label>
+          <div className="space-y-1.5">
+            <p className="text-[11px] text-slate-500">Dokumen (pilihan untuk walk-in - gambar atau PDF):</p>
+            {VENDOR_DOCS.map((d) => (
+              <div key={d.key} className="flex items-center justify-between gap-2 text-[11px] bg-white rounded border border-orange-100 px-2 py-1.5">
+                <span className="text-slate-700">{d.label}</span>
+                <label className={`shrink-0 flex items-center gap-1 cursor-pointer ${docs[d.key] ? "text-green-600" : "text-slate-500"}`}>
+                  {docBusy === d.key ? <Loader2 size={12} className="animate-spin" /> : docs[d.key] ? <CheckCircle2 size={12} /> : <Upload size={12} />}
+                  {docs[d.key] ? "dimuat naik" : "muat naik"}
+                  <input type="file" accept="image/*,application/pdf" className="hidden" onChange={handleDocFile(d.key)} />
+                </label>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {!isStall && (<>
       <div className="grid grid-cols-2 gap-3">
         <select value={form.vehicleType} onChange={(e) => updateForm("vehicleType", e.target.value)} className="border border-slate-300 rounded-lg px-3 py-2 text-sm"><option>Kereta</option><option>Motosikal</option></select>
         <input placeholder="No. Plat" value={form.plateNumber} onChange={(e) => updateForm("plateNumber", e.target.value.toUpperCase())} className="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
@@ -908,6 +1160,7 @@ function ManualBookingForm({ adminSecret, zones, packages, lots, settings, onDon
               </datalist>
         <input placeholder="Warna Kenderaan" value={form.vehicleColor} onChange={(e) => updateForm("vehicleColor", e.target.value.toUpperCase())} className="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
       </div>
+      </>)}
 
       <div>
         <label className="text-xs text-slate-500">Kaedah Bayaran</label>
@@ -925,8 +1178,11 @@ function ManualBookingForm({ adminSecret, zones, packages, lots, settings, onDon
 }
 
 function BulkBookingForm({ adminSecret, lots, onDone }) {
-  const allLotNumbers = lots.map((l) => l.lot_number).sort((a, b) => a - b);
-  const [selectedLots, setSelectedLots] = useState(new Set(allLotNumbers)); // default: SEMUA lot
+  const parkingLotNumbers = lots.filter((l) => l.zone_code !== STALL_ZONE).map((l) => l.lot_number).sort((a, b) => a - b);
+  const stallLotNumbers = lots.filter((l) => l.zone_code === STALL_ZONE).map((l) => l.lot_number).sort((a, b) => a - b);
+  const allLotNumbers = [...parkingLotNumbers, ...stallLotNumbers];
+  const [selectedLots, setSelectedLots] = useState(new Set(parkingLotNumbers)); // default: semua lot PARKIR (lot niaga pilih sendiri)
+  const [eventName, setEventName] = useState("");
   const [startDate, setStartDate] = useState(todayStr());
   const [endDate, setEndDate] = useState(todayStr());
   const [form, setForm] = useState({ renterName: "", ic: "", phone: "", address: "" });
@@ -972,6 +1228,7 @@ function BulkBookingForm({ adminSecret, lots, onDone }) {
     return next;
   });
   const selectAll = () => setSelectedLots(new Set(allLotNumbers));
+  const stallsSelected = stallLotNumbers.some((x) => selectedLots.has(x));
   const selectNone = () => setSelectedLots(new Set());
 
   const n = selectedLots.size;
@@ -996,8 +1253,10 @@ function BulkBookingForm({ adminSecret, lots, onDone }) {
         end_date: endDate,
         total_price: Number(totalPrice),
         payment_method: paymentMethod,
+        business_name: eventName,
       }, adminHeaders(adminSecret));
       setForm({ renterName: "", ic: "", phone: "", address: "" });
+      setEventName("");
       setTotalPrice("");
       loadBatches();
       onDone && onDone(`${bookings.length} lot berjaya ditempah secara pukal untuk ${form.renterName}.`);
@@ -1021,7 +1280,7 @@ function BulkBookingForm({ adminSecret, lots, onDone }) {
           </div>
         </div>
         <div className="border border-slate-200 rounded-lg p-2 max-h-40 overflow-y-auto grid grid-cols-6 sm:grid-cols-8 gap-1.5">
-          {allLotNumbers.map((num) => (
+          {parkingLotNumbers.map((num) => (
             <button
               type="button"
               key={num}
@@ -1032,6 +1291,23 @@ function BulkBookingForm({ adminSecret, lots, onDone }) {
             </button>
           ))}
         </div>
+        {stallLotNumbers.length > 0 && (
+          <div className="mt-2">
+            <p className="text-[11px] text-orange-700 font-semibold mb-1 flex items-center gap-1"><Store size={12} /> Lot Niaga</p>
+            <div className="grid grid-cols-5 gap-1.5">
+              {stallLotNumbers.map((num) => (
+                <button
+                  type="button"
+                  key={num}
+                  onClick={() => toggleLot(num)}
+                  className={`text-xs py-1.5 rounded font-medium border ${selectedLots.has(num) ? "bg-orange-500 text-white border-orange-500" : "bg-white text-orange-600 border-orange-200"}`}
+                >
+                  {lotLabel(num)}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-3">
@@ -1052,6 +1328,13 @@ function BulkBookingForm({ adminSecret, lots, onDone }) {
           <p className="text-[11px] text-slate-400 mt-1">= {fmtRM(perLot)} setiap lot ({n} lot)</p>
         )}
       </div>
+
+      {stallsSelected && (
+        <div>
+          <input placeholder="Nama acara / perniagaan untuk dipapar pada gerai (pilihan)" value={eventName} onChange={(e) => setEventName(e.target.value.toUpperCase())} className="w-full border border-orange-300 rounded-lg px-3 py-2 text-sm" />
+          <p className="text-[11px] text-slate-400 mt-1">Jika kosong, nama penyewa dipapar pada gerai yang dipilih.</p>
+        </div>
+      )}
 
       <input placeholder="Nama Penuh / Nama Kumpulan" value={form.renterName} onChange={(e) => updateForm("renterName", e.target.value.toUpperCase())} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
       <input placeholder="No. Kad Pengenalan (12 digit)" value={form.ic} inputMode="numeric" maxLength={12}
@@ -1087,7 +1370,7 @@ function BulkBookingForm({ adminSecret, lots, onDone }) {
                   <div>
                     <p className="text-sm font-medium text-slate-800">{b.renter_name}</p>
                     <p className="text-xs text-slate-500 mt-0.5">{fmtDateMY(b.start_date)} &ndash; {fmtDateMY(b.end_date)}</p>
-                    <p className="text-xs text-slate-500">{b.lot_numbers.length} lot: {b.lot_numbers.join(", ")}</p>
+                    <p className="text-xs text-slate-500">{b.lot_numbers.length} lot: {b.lot_numbers.map(lotLabel).join(", ")}</p>
                     <p className="text-xs text-slate-500">Jumlah: {fmtRM(b.total_price)}</p>
                   </div>
                   <button
@@ -1256,6 +1539,8 @@ function AdminDashboard({ adminSecret, zones, packages, settings, onClose, onLog
                 const filtered = tab === "all" && q
                   ? list.filter((b) =>
                       String(b.lot_number).includes(q) ||
+                      lotLabel(b.lot_number).toLowerCase().includes(q) ||
+                      (b.business_name || "").toLowerCase().includes(q) ||
                       (b.renter_name || "").toLowerCase().includes(q) ||
                       (b.phone || "").includes(q)
                     )
@@ -1263,7 +1548,7 @@ function AdminDashboard({ adminSecret, zones, packages, settings, onClose, onLog
                 if (filtered.length === 0 && !loading) return <p className="text-sm text-slate-400">Tiada rekod.</p>;
                 return filtered.map((b) => (
                   <button key={b.id} onClick={() => openBooking(b.id)} className="w-full text-left border border-slate-200 rounded-lg p-3 flex items-center justify-between hover:bg-slate-50">
-                    <div><p className="text-sm font-medium text-slate-800">Lot {b.lot_number} · {b.renter_name}</p><p className="text-xs text-slate-400">{b.package_id || "Tempahan Pukal"} · {b.phone}</p></div>
+                    <div><p className="text-sm font-medium text-slate-800">{lotTitle(b.lot_number)} · {b.renter_name}{b.business_name ? ` (${b.business_name})` : ""}</p><p className="text-xs text-slate-400">{b.package_id || "Tempahan Pukal"} · {b.phone}</p></div>
                     <span className={`text-xs px-2 py-0.5 rounded ${statusChip(b.status)}`}>{b.status}</span>
                   </button>
                 ));
@@ -1281,12 +1566,25 @@ function AdminDashboard({ adminSecret, zones, packages, settings, onClose, onLog
                   <p><span className="text-slate-500">IC:</span> {selected.ic_number}</p>
                   <p><span className="text-slate-500">Telefon:</span> {selected.phone}</p>
                   <p><span className="text-slate-500">Alamat:</span> {selected.address}</p>
-                  <p><span className="text-slate-500">Kenderaan:</span> {selected.vehicle_type} · {selected.vehicle_brand} · {selected.vehicle_color} · {selected.plate_number}</p>
+                  {isStallLot(selected.lot_number) ? (
+                    <>
+                      <p className="font-semibold text-slate-800 mt-3 mb-1">Maklumat Perniagaan</p>
+                      <p><span className="text-slate-500">Nama:</span> {selected.business_name || "-"}</p>
+                      <p><span className="text-slate-500">Jenis:</span> {selected.business_type || "-"}</p>
+                      <p><span className="text-slate-500">Produk:</span> {selected.products || "-"}</p>
+                      <p><span className="text-slate-500">No. SSM:</span> {selected.ssm_number || "-"}</p>
+                      <p><span className="text-slate-500">Waktu niaga:</span> {selected.business_hours || "-"}</p>
+                      <p><span className="text-slate-500">Elektrik:</span> {selected.needs_electricity ? "Diminta" : "Tidak perlu"}</p>
+                      <p><span className="text-slate-500">No. plat:</span> {selected.plate_number || "-"}</p>
+                    </>
+                  ) : (
+                    <p><span className="text-slate-500">Kenderaan:</span> {selected.vehicle_type} · {selected.vehicle_brand} · {selected.vehicle_color} · {selected.plate_number}</p>
+                  )}
                   <p className="font-semibold text-slate-800 mt-3 mb-1">Tempahan</p>
-                  <p><span className="text-slate-500">Lot:</span> {selected.lot_number}</p>
+                  <p><span className="text-slate-500">Lot:</span> {lotTitle(selected.lot_number)}</p>
                   <p><span className="text-slate-500">Pakej:</span> {selected.packages?.label || selected.package_id || "Tempahan Pukal (Lumpsum)"}</p>
                   <p><span className="text-slate-500">Tempoh:</span> {fmtDateMY(selected.start_date)} - {fmtDateMY(selected.end_date)}</p>
-                  <p><span className="text-slate-500">Jumlah:</span> {fmtRM(selected.total_price)}</p>
+                  <p><span className="text-slate-500">Jumlah:</span> {fmtRM(selected.total_price)}{Number(selected.deposit_amount) > 0 ? ` (termasuk deposit ${fmtRM(selected.deposit_amount)})` : ""}</p>
                   <p><span className="text-slate-500">Bayaran:</span> {selected.payment_method === "online" ? "Online" : "Pindahan Bank"} · Status: {selected.payment_status}</p>
                 </div>
                 <div className="space-y-3">
@@ -1302,6 +1600,28 @@ function AdminDashboard({ adminSecret, zones, packages, settings, onClose, onLog
                     ) : <p className="text-xs text-slate-400">Tiada</p>}
                   </div>
                   <div>
+                    {isStallLot(selected.lot_number) && (
+                      <div className="mb-3">
+                        <p className="text-xs font-semibold text-slate-500 mb-1">Dokumen Peniaga</p>
+                        {(selected.documentLinks || []).length === 0 ? (
+                          <p className="text-xs text-red-500">Tiada dokumen dimuat naik</p>
+                        ) : (
+                          <div className="flex flex-wrap gap-2">
+                            {selected.documentLinks.map((d) => d.isPdf ? (
+                              <a key={d.key} href={d.url || "#"} target="_blank" rel="noreferrer"
+                                className="text-xs px-2 py-1 rounded border border-orange-300 bg-orange-50 text-orange-700 flex items-center gap-1">
+                                <FileText size={12} /> {d.label} (PDF)
+                              </a>
+                            ) : (
+                              <button key={d.key} type="button" disabled={!d.url} onClick={() => setLightbox({ src: d.url, alt: d.label })}
+                                className="text-xs px-2 py-1 rounded border border-orange-300 bg-orange-50 text-orange-700 flex items-center gap-1">
+                                <FileText size={12} /> {d.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                     <p className="text-xs font-semibold text-slate-500 mb-1">Tandatangan</p>
                     {selected.signatureUrl ? (
                       <div className="relative inline-block">
@@ -1327,7 +1647,7 @@ function AdminDashboard({ adminSecret, zones, packages, settings, onClose, onLog
                 <div className="mt-4 space-y-2">
                   <span className={`text-xs px-2 py-1 rounded inline-block ${statusChip(selected.status)}`}>{selected.status}</span>
                   <button
-                    onClick={() => { if (window.confirm(`Batalkan tempahan Lot ${selected.lot_number}? Lot akan dibebaskan semula untuk ditempah orang lain.`)) decide("ditolak"); }}
+                    onClick={() => { if (window.confirm(`Batalkan tempahan ${lotTitle(selected.lot_number)}? Lot akan dibebaskan semula untuk ditempah orang lain.`)) decide("ditolak"); }}
                     className="w-full py-2.5 rounded-lg border border-red-300 text-red-600 font-medium flex items-center justify-center gap-1"
                   >
                     <XCircle size={16} /> Batalkan Tempahan
@@ -1371,6 +1691,10 @@ function AdminDashboard({ adminSecret, zones, packages, settings, onClose, onLog
                     <input type="number" value={p.price} onChange={(e) => { const packages = [...settingsData.packages]; packages[i] = { ...p, price: +e.target.value }; setSettingsData({ ...settingsData, packages }); }} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm mt-1" />
                   </div>
                 ))}
+                <div><label className="text-xs text-slate-500">Deposit Lot Niaga - Bulanan (RM)</label>
+                  <input type="number" value={settingsData.settings.stall_deposit_monthly ?? 50} onChange={(e) => setSettingsData({ ...settingsData, settings: { ...settingsData.settings, stall_deposit_monthly: +e.target.value } })} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm mt-1" /></div>
+                <div><label className="text-xs text-slate-500">Deposit Lot Niaga - Harian/Mingguan (RM)</label>
+                  <input type="number" value={settingsData.settings.stall_deposit_short ?? 10} onChange={(e) => setSettingsData({ ...settingsData, settings: { ...settingsData.settings, stall_deposit_short: +e.target.value } })} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm mt-1" /></div>
                 <div><label className="text-xs text-slate-500">Penalti Lewat (RM/bulan)</label>
                   <input type="number" value={settingsData.settings.late_fee_per_month} onChange={(e) => setSettingsData({ ...settingsData, settings: { ...settingsData.settings, late_fee_per_month: +e.target.value } })} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm mt-1" /></div>
               </div>
@@ -1484,7 +1808,7 @@ function QuickSearch({ packages, onFoundLot }) {
                   onClick={() => onFoundLot(l.lot_number, l.zone_code, pkgId, startDate)}
                   className="px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-300 text-blue-700 text-sm font-medium hover:bg-blue-100"
                 >
-                  Lot {l.lot_number}
+                  {lotTitle(l.lot_number)}
                 </button>
               ))}
             </div>
@@ -1573,13 +1897,20 @@ export default function Home() {
     return <div className="min-h-screen flex items-center justify-center bg-slate-50"><Loader2 className="animate-spin text-blue-600" size={28} /></div>;
   }
 
-  const totalAvailable = boot.lots.filter((l) => l.status === "available").length;
+  const parkingLots = boot.lots.filter((l) => l.zone_code !== STALL_ZONE);
+  const stallLots = boot.lots.filter((l) => l.zone_code === STALL_ZONE);
+  const totalAvailable = parkingLots.filter((l) => l.status === "available").length;
+  const stallsAvailable = stallLots.filter((l) => l.status === "available").length;
+  const openFirstFreeStall = () => {
+    const free = stallLots.find((l) => l.status === "available") || stallLots[0];
+    if (free) { setPrefill(null); setSelectedLot(free); }
+  };
 
   return (
     <>
       <Head>
         <title>Tempahan Tapak Parkir - Nurul Yaqeen Enterprise</title>
-        <meta name="description" content="Tempah lot tapak parkir bulanan, 3 bulan, semester atau harian di Parit Raja secara dalam talian. Semak status lot secara live dan buat tempahan dalam beberapa minit." />
+        <meta name="description" content="Tempah lot tapak parkir (bulanan, 3 bulan, semester, harian) atau lot niaga/gerai (harian, mingguan, bulanan) di Parit Raja secara dalam talian. Semak status lot secara live dan buat tempahan dalam beberapa minit." />
         <meta property="og:title" content="Tempahan Tapak Parkir - Nurul Yaqeen Enterprise" />
         <meta property="og:description" content="Tempah lot tapak parkir secara dalam talian di Parit Raja - pakej semester, 3 bulan, bulanan atau harian." />
         <meta property="og:type" content="website" />
@@ -1603,7 +1934,7 @@ export default function Home() {
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Car size={22} className="text-blue-400" />
-            <div><h1 className="font-bold text-sm leading-tight">Nurul Yaqeen Enterprise</h1><p className="text-[11px] text-slate-400 leading-tight">Tempahan Tapak Parkir · Parit Raja</p></div>
+            <div><h1 className="font-bold text-sm leading-tight">Nurul Yaqeen Enterprise</h1><p className="text-[11px] text-slate-400 leading-tight">Tempahan Tapak Parkir &amp; Lot Niaga · Parit Raja</p></div>
           </div>
           <div className="flex gap-2">
             <button onClick={() => setShowLookup(true)} aria-label="Semak tempahan saya" className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700"><Search size={16} /></button>
@@ -1614,7 +1945,12 @@ export default function Home() {
 
       <div className="max-w-6xl mx-auto px-4 pt-4">
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 mb-4 flex items-center justify-between">
-          <div><p className="text-xs text-slate-400">Lot kosong sekarang</p><p className="text-2xl font-bold text-slate-800">{totalAvailable} <span className="text-sm font-normal text-slate-400">/ {boot.lots.length}</span></p></div>
+          <div className="flex gap-6">
+            <div><p className="text-xs text-slate-400">Lot parkir kosong sekarang</p><p className="text-2xl font-bold text-slate-800">{totalAvailable} <span className="text-sm font-normal text-slate-400">/ {parkingLots.length}</span></p></div>
+            {stallLots.length > 0 && (
+              <div><p className="text-xs text-slate-400">Lot niaga kosong</p><p className="text-2xl font-bold text-slate-800">{stallsAvailable} <span className="text-sm font-normal text-slate-400">/ {stallLots.length}</span></p></div>
+            )}
+          </div>
           <div className="flex items-center gap-1">
             <button
               onClick={() => setShowLayout(true)}
@@ -1635,6 +1971,18 @@ export default function Home() {
           </div>
         </div>
 
+        {stallLots.length > 0 && (
+          <div className="bg-gradient-to-r from-orange-500 to-amber-500 rounded-xl p-4 mb-4 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+            <div>
+              <p className="font-bold flex items-center gap-2"><Store size={18} /> Sewa Lot Niaga (Gerai) N1&ndash;N5</p>
+              <p className="text-xs text-orange-50 mt-0.5">Tepi Jalan Pangsapuri Desa Siswa &middot; Harian, Mingguan &amp; Bulanan &middot; Tempah &amp; tandatangan perjanjian terus dalam talian</p>
+            </div>
+            <button onClick={openFirstFreeStall} className="bg-white text-orange-600 text-sm font-semibold px-4 py-2 rounded-lg flex items-center justify-center gap-1 shrink-0">
+              Tempah Lot Niaga <ChevronRight size={16} />
+            </button>
+          </div>
+        )}
+
         <div className="grid grid-cols-3 gap-2 mb-4 text-center text-xs">
           <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-2"><span className="inline-block w-3 h-3 rounded-full bg-green-400 mb-1"></span><p className="text-slate-500">Kosong</p></div>
           <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-2"><span className="inline-block w-3 h-3 rounded-full bg-amber-300 mb-1"></span><p className="text-slate-500">Menunggu</p></div>
@@ -1650,7 +1998,7 @@ export default function Home() {
         />
 
         <FloorPlan lots={boot.lots} zones={boot.zones} onSelectLot={(l) => { setPrefill(null); setSelectedLot(l); }} />
-        <p className="text-center text-[11px] text-slate-400 mt-2">Ketik mana-mana lot berwarna untuk membuat tempahan.</p>
+        <p className="text-center text-[11px] text-slate-400 mt-2">Ketik mana-mana lot parkir atau gerai niaga untuk membuat tempahan.</p>
 
         <details className="mt-4 bg-white rounded-lg border border-slate-200 p-3 text-xs text-slate-600">
           <summary className="font-semibold text-slate-700 cursor-pointer">Terma &amp; Syarat Pembatalan</summary>

@@ -1,16 +1,6 @@
 import { supabaseAdmin } from "../../../lib/supabaseAdmin";
 
-function addMonths(dateStr, months) {
-  const d = new Date(dateStr);
-  d.setMonth(d.getMonth() + months);
-  d.setDate(d.getDate() - 1);
-  return d.toISOString().slice(0, 10);
-}
-function addDays(dateStr, days) {
-  const d = new Date(dateStr);
-  d.setDate(d.getDate() + days - 1);
-  return d.toISOString().slice(0, 10);
-}
+import { packageEndDate, STALL_ZONE } from "../../../lib/lotLabel";
 
 // Carian pantas: diberi satu pakej + tarikh mula, cari SEMUA lot yang
 // layak (ikut zon pakej itu - ATAU semua zon jika Pakej Harian & tarikh
@@ -34,17 +24,16 @@ export default async function handler(req, res) {
     if (pkgErr || !pkg) return res.status(400).json({ error: "Pakej tidak ditemui." });
     if (setErr) throw setErr;
 
-    const endDate = pkg.mode === "fixed"
-      ? addMonths(start_date, pkg.duration_months)
-      : (pkg.unit === "hari" ? addDays(start_date, 1) : addMonths(start_date, 1));
+    const endDate = packageEndDate(pkg, start_date, 1);
 
     const overrideActive = package_id === "harian" &&
       settings?.daily_override_start && settings?.daily_override_end &&
       start_date >= settings.daily_override_start && start_date <= settings.daily_override_end;
 
+    // Tempoh pengecualian Pakej Harian meliputi semua zon PARKIR sahaja - bukan Zon Niaga.
     const lotsQuery = overrideActive
-      ? supabaseAdmin.from("lots").select("lot_number, zone_code").order("lot_number")
-      : supabaseAdmin.from("lots").select("lot_number, zone_code").eq("zone_code", pkg.zone_code).order("lot_number");
+      ? supabaseAdmin.from("lots").select("lot_number, zone_code").eq("is_active", true).neq("zone_code", STALL_ZONE).order("lot_number")
+      : supabaseAdmin.from("lots").select("lot_number, zone_code").eq("is_active", true).eq("zone_code", pkg.zone_code).order("lot_number");
 
     const { data: candidateLots, error: lotsErr } = await lotsQuery;
     if (lotsErr) throw lotsErr;

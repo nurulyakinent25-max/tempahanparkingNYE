@@ -31,7 +31,7 @@ export default async function handler(req, res) {
       { data: zones, error: e3 },
       { data: settings, error: e4 },
     ] = await Promise.all([
-      supabaseAdmin.from("lots").select("lot_number, zone_code").order("lot_number"),
+      supabaseAdmin.from("lots").select("lot_number, zone_code").eq("is_active", true).order("lot_number"),
       supabaseAdmin.from("packages").select("*"),
       supabaseAdmin.from("zones").select("*"),
       supabaseAdmin.from("site_settings").select("*").eq("id", 1).single(),
@@ -43,7 +43,7 @@ export default async function handler(req, res) {
     // Semua tempahan AKTIF (menunggu/disahkan) yang tempohnya meliputi HARI INI.
     const { data: activeToday, error: e5 } = await supabaseAdmin
       .from("bookings")
-      .select("lot_number, status, plate_number, end_date, package_id, qty, confirmed_at")
+      .select("lot_number, status, plate_number, end_date, package_id, qty, confirmed_at, business_name, business_hours")
       .in("status", ["menunggu_admin", "disahkan"])
       .lte("start_date", today)
       .gte("end_date", today);
@@ -88,6 +88,9 @@ export default async function handler(req, res) {
         end_date: info?.end_date || null,
         until_display: untilDisplay,
         is_daily: info?.package_id === "harian",
+        // Lot Niaga (gerai): nama perniagaan & waktu niaga dipapar macam papan tanda gerai.
+        business_name: info?.business_name || null,
+        business_hours: info?.business_hours || null,
       };
     });
 

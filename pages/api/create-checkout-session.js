@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "../../lib/supabaseAdmin";
 import { createBill } from "../../lib/billplz";
+import { lotTitle } from "../../lib/lotLabel";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -30,7 +31,7 @@ export default async function handler(req, res) {
       mobile: booking.phone,
       name: booking.renter_name,
       amountSen: Math.round(Number(booking.total_price) * 100), // Billplz guna sen, bukan RM
-      description: `Sewaan Lot ${booking.lot_number} - ${booking.packages?.label || booking.package_id}`,
+      description: `Sewaan ${lotTitle(booking.lot_number)} - ${booking.packages?.label || booking.package_id}`,
       callbackUrl: `${siteUrl}/api/billplz-webhook`,
       redirectUrl: `${siteUrl}/booking/success?bookingId=${booking.id}`,
     });

@@ -50,6 +50,7 @@ export default async function handler(req, res) {
             lot_number: booking.lot_number,
             renter_name: booking.renter_name,
             plate_number: booking.plate_number,
+            business_name: booking.business_name,
             package_label: booking.packages?.label,
             package_id: booking.package_id,
             total_price: booking.total_price,

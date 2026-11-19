@@ -8,7 +8,7 @@ export default async function handler(req, res) {
   try {
     let query = supabaseAdmin
       .from("bookings")
-      .select("id, lot_number, package_id, renter_name, phone, status, payment_status, total_price, created_at")
+      .select("id, lot_number, package_id, renter_name, phone, status, payment_status, total_price, created_at, business_name")
       .order("created_at", { ascending: false });
 
     if (req.query.status) query = query.eq("status", req.query.status);

@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "../../../../lib/supabaseAdmin";
 import { requireAdmin } from "../../../../lib/requireAdmin";
+import { lotLabel, isStallLot } from "../../../../lib/lotLabel";
 
 // Tempahan PUKAL (lumpsum) - admin sahaja. Untuk kes macam pelajar/kumpulan
 // yang nak sewa BANYAK lot serentak (cth. keseluruhan tapak) untuk satu
@@ -50,10 +51,22 @@ export default async function handler(req, res) {
 
     if (error) {
       if (error.message && error.message.includes("BULK_CONFLICT")) {
-        const lots = error.message.split("BULK_CONFLICT:")[1]?.trim() || "";
+        const raw = error.message.split("BULK_CONFLICT:")[1]?.trim() || "";
+        const lots = raw.split(",").filter(Boolean).map((n) => lotLabel(n.trim())).join(", ");
         return res.status(409).json({ error: `Lot berikut sudah ditempah untuk tempoh bertindih: ${lots}. Sila keluarkan lot ini atau tukar tarikh.` });
       }
       throw error;
+    }
+
+    // Lot Niaga dalam tempahan pukal: papar nama acara/perniagaan pada gerai (pilihan).
+    const bizName = typeof b.business_name === "string" ? b.business_name.trim().slice(0, 80).toUpperCase() : "";
+    const stallIds = (data || []).filter((x) => isStallLot(x.lot_number)).map((x) => x.id);
+    if (stallIds.length > 0) {
+      const { error: upErr } = await supabaseAdmin
+        .from("bookings")
+        .update({ business_name: bizName || b.renter_name, business_hours: "Ikut acara" })
+        .in("id", stallIds);
+      if (upErr) throw upErr;
     }
 
     return res.status(200).json({ bookings: data });

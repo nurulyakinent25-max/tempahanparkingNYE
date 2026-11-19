@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { lotLabel, stallFormerLots, STALL_MIN, STALL_MAX } from "../lib/lotLabel";
 
 /* ============================================================
    PETA TAPAK — v3
@@ -25,6 +26,7 @@ const ZONE_ACCENT = {
   A: "#60a5fa", // biru - Pakej Semester
   B: "#2dd4bf", // teal - Pakej 3 Bulan
   C: "#fbbf24", // ambar - Bulanan & Harian
+  N: "#f97316", // oren - Lot Niaga (gerai)
 };
 
 const ASPHALT = "#334155";
@@ -67,13 +69,20 @@ function centeredGroup(lotNumbers, footprintStart, footprintWidth, y, boxW, boxH
   return positions;
 }
 
+const STALL_H = BOX_H * 2 + GAP;
+
 const COL_X = { A: 60, B: 320, C: 320 + BOX_W + GAP, D: 700, E: 700 + BOX_W + GAP, F: 1080 };
 const GRID_TOP = 296;
 
 function buildLayout() {
   const positions = {};
 
-  columnLots([1,2,3,4,5,6,7,8,9,10], COL_X.A, GRID_TOP).forEach((p) => (positions[p.n] = { x: p.x, y: p.y, w: BOX_W, h: BOX_H }));
+  // Kolum A: bekas lot 1-10 kini 5 LOT NIAGA (N1-N5 = lot_number 101-105),
+  // setiap gerai setinggi 2 petak parkir.
+  for (let n = STALL_MIN; n <= STALL_MAX; n++) {
+    const i = n - STALL_MIN;
+    positions[n] = { x: COL_X.A, y: GRID_TOP + i * (STALL_H + GAP), w: BOX_W, h: STALL_H, stall: true };
+  }
   columnLots([18,17,16,15,14,13,12,11], COL_X.B, GRID_TOP).forEach((p) => (positions[p.n] = { x: p.x, y: p.y, w: BOX_W, h: BOX_H }));
   columnLots([26,25,24,23,22,21,20,19], COL_X.C, GRID_TOP).forEach((p) => (positions[p.n] = { x: p.x, y: p.y, w: BOX_W, h: BOX_H }));
   columnLots([27,28,29,30,31,32,33,34], COL_X.D, GRID_TOP).forEach((p) => (positions[p.n] = { x: p.x, y: p.y, w: BOX_W, h: BOX_H }));
@@ -173,6 +182,51 @@ function LotBox({ n, pos, zoneCode, status, plateNumber, endDate, isDaily, onCli
   );
 }
 
+function StallBox({ n, pos, status, businessName, businessHours, endDate, onClick }) {
+  const isAvailable = status === "available";
+  const isPending = status === "pending";
+  const accent = ZONE_ACCENT.N;
+  const fill = isAvailable ? "#5b4636" : isPending ? LOT_PENDING_FILL : "#2a2622";
+  const stroke = isAvailable ? accent : isPending ? "#fbbf24" : "#57534e";
+  const stripes = 8;
+  const sw = pos.w / stripes;
+  const clipId = `stall-clip-${n}`;
+  const name = (businessName || "").length > 14 ? `${businessName.slice(0, 13)}…` : businessName;
+  return (
+    <g
+      transform={`translate(${pos.x},${pos.y})`}
+      onClick={() => onClick({ lot_number: n, zone_code: "N", status })}
+      style={{ cursor: "pointer" }}
+      className="transition-opacity hover:opacity-80"
+    >
+      <rect width={pos.w} height={pos.h} rx="7" fill={fill} stroke={stroke} strokeWidth={isAvailable ? 2.6 : 1.6} />
+      <clipPath id={clipId}><rect width={pos.w} height={pos.h} rx="7" /></clipPath>
+      <g clipPath={`url(#${clipId})`} opacity={isAvailable ? 1 : 0.55}>
+        {Array.from({ length: stripes }).map((_, k) => (
+          <g key={k}>
+            <rect x={k * sw} y="0" width={sw} height="16" fill={k % 2 === 0 ? "#ea580c" : "#fef3c7"} />
+            <path d={`M ${k * sw} 16 A ${sw / 2} 6 0 0 0 ${(k + 1) * sw} 16 Z`} fill={k % 2 === 0 ? "#ea580c" : "#fef3c7"} />
+          </g>
+        ))}
+      </g>
+      <text x="10" y="50" fontSize="22" fontWeight="800" fontFamily="ui-monospace, monospace" fill="#fff7ed">{lotLabel(n)}</text>
+      <text x="50" y="46" fontSize="9" fontWeight="800" fill="#fdba74" letterSpacing="0.4">LOT NIAGA</text>
+      <text x={pos.w / 2} y="68" textAnchor="middle" fontSize="8" fontWeight="500" fill="#d6d3d1">bekas lot parkir {stallFormerLots(n)}</text>
+      {isAvailable ? (
+        <text x={pos.w / 2} y={pos.h - 22} textAnchor="middle" fontSize="11" fontWeight="700" fill="#86efac">KOSONG</text>
+      ) : (
+        <>
+          <text x={pos.w / 2} y={pos.h - 36} textAnchor="middle" fontSize="10.5" fontWeight="800" fill="#f8fafc">{name || (isPending ? "DITEMPAH" : "DISEWA")}</text>
+          <text x={pos.w / 2} y={pos.h - 21} textAnchor="middle" fontSize="9" fontWeight="500" fill={isPending ? "#fde68a" : "#a8a29e"}>
+            {isPending ? "menunggu pengesahan" : `hingga ${formatShortDate(endDate)}`}
+          </text>
+        </>
+      )}
+      <text x={pos.w / 2} y={pos.h - 7} textAnchor="middle" fontSize="8" fill="#a8a29e">{!isAvailable && businessHours ? businessHours : "Ketik untuk tempah"}</text>
+    </g>
+  );
+}
+
 function SignBoard({ x, y, w, h }) {
   return (
     <g transform={`translate(${x},${y})`}>
@@ -219,10 +273,10 @@ export default function FloorPlan({ lots, zones, onSelectLot }) {
       <div className="flex items-center justify-between px-1 pb-2">
         <div>
           <p className="text-xs font-bold text-slate-200 tracking-wide">PETA TAPAK</p>
-          <p className="text-xs text-slate-400">Ketik lot berwarna untuk tempah &middot; Leret ke kiri atau kanan untuk lihat keseluruhan</p>
+          <p className="text-xs text-slate-400">Ketik lot parkir atau gerai niaga untuk tempah &middot; Leret ke kiri atau kanan untuk lihat keseluruhan</p>
         </div>
-        <div className="flex gap-3">
-          {zones.map((z) => <ZoneChip key={z.code} code={z.code} label={z.tagline} />)}
+        <div className="flex flex-wrap justify-end gap-x-3 gap-y-1">
+          {zones.map((z) => <ZoneChip key={z.code} code={z.code} label={z.code === "N" ? "Lot Niaga (N1–N5)" : z.tagline} />)}
         </div>
       </div>
 
@@ -267,11 +321,33 @@ export default function FloorPlan({ lots, zones, onSelectLot }) {
             </text>
           </g>
 
+          {/* label zon niaga di atas kolum gerai */}
+          {lots.some((l) => l.zone_code === "N") && (
+            <g transform={`translate(${COL_X.A + BOX_W / 2},${GRID_TOP - 24})`}>
+              <rect x="-54" y="-11" width="108" height="22" rx="5" fill={ZONE_ACCENT.N} />
+              <text x="0" y="4" textAnchor="middle" fontSize="11" fontWeight="800" fill="#1c1917" letterSpacing="1">ZON NIAGA</text>
+            </g>
+          )}
+
           {/* semua lot */}
           {Object.entries(LAYOUT).map(([n, pos]) => {
             const lotNum = Number(n);
             const data = lotByNumber[lotNum];
             if (!data) return null;
+            if (pos.stall) {
+              return (
+                <StallBox
+                  key={n}
+                  n={lotNum}
+                  pos={pos}
+                  status={data.status}
+                  businessName={data.business_name}
+                  businessHours={data.business_hours}
+                  endDate={data.end_date}
+                  onClick={onSelectLot}
+                />
+              );
+            }
             return (
               <LotBox
                 key={n}

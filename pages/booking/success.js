@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, Download, Loader2, MessageCircle, Mail } from "lucide-react";
 import { useRouter } from "next/router";
 import { api, printReceipt } from "../../lib/apiClient";
+import { lotTitle } from "../../lib/lotLabel";
 
 export default function BookingSuccess() {
   const router = useRouter();
@@ -23,11 +24,11 @@ export default function BookingSuccess() {
   }, [bookingId]);
 
   const waMsg = receipt && encodeURIComponent(
-    `Pembayaran ONLINE diterima!\nLot: ${receipt.lot_number}\nPenyewa: ${receipt.renter_name}\nPakej: ${receipt.package_label || ""}\nJumlah: RM ${Number(receipt.total_price).toFixed(2)}\nSila semak dashboard admin untuk sahkan.`
+    `Pembayaran ONLINE diterima!\n${lotTitle(receipt.lot_number)}\nPenyewa: ${receipt.renter_name}\nPakej: ${receipt.package_label || ""}\nJumlah: RM ${Number(receipt.total_price).toFixed(2)}\nSila semak dashboard admin untuk sahkan.`
   );
   const waLink = settings?.admin_whatsapp && waMsg ? `https://wa.me/${settings.admin_whatsapp}?text=${waMsg}` : null;
   const mailLink = settings?.admin_email && waMsg
-    ? `mailto:${settings.admin_email}?subject=${encodeURIComponent("Pembayaran Online Diterima - Lot " + (receipt?.lot_number || ""))}&body=${waMsg}`
+    ? `mailto:${settings.admin_email}?subject=${encodeURIComponent("Pembayaran Online Diterima - " + (receipt ? lotTitle(receipt.lot_number) : ""))}&body=${waMsg}`
     : null;
 
   return (

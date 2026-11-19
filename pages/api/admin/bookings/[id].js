@@ -1,6 +1,15 @@
 import { supabaseAdmin } from "../../../../lib/supabaseAdmin";
 import { requireAdmin } from "../../../../lib/requireAdmin";
 import { sendWhatsapp } from "../../../../lib/notify";
+import { lotTitle, isStallLot } from "../../../../lib/lotLabel";
+
+const DOC_LABELS = {
+  doc_ic: "Salinan Kad Pengenalan",
+  doc_ssm: "Sijil SSM",
+  doc_pbt: "Lesen / Permit PBT",
+  doc_food: "Sijil Kursus Pengendali Makanan",
+  doc_typhoid: "Bukti Suntikan Anti-Tifoid",
+};
 
 async function signedUrl(path) {
   if (!path) return null;
@@ -20,6 +29,23 @@ function fmtDateMY(dateStr) {
 // beritahu lot, tempoh & no. plat, supaya mereka yakin tempahan sah dan
 // tahu bila lot tu akan "tertera" plat mereka pada peta tapak.
 function buildConfirmationMessage(booking, packageLabel) {
+  if (isStallLot(booking.lot_number)) {
+    return [
+      `Tempahan Lot Niaga Disahkan!`,
+      ``,
+      `Salam ${booking.renter_name}, tempahan ${lotTitle(booking.lot_number)} untuk ${booking.business_name || "perniagaan anda"} telah DISAHKAN oleh admin.`,
+      ``,
+      `Pakej: ${packageLabel}`,
+      `Tempoh: ${fmtDateMY(booking.start_date)} - ${fmtDateMY(booking.end_date)}`,
+      `Waktu niaga: ${booking.business_hours || "-"}`,
+      ...(Number(booking.deposit_amount) > 0 ? [`Deposit cagaran: RM ${Number(booking.deposit_amount).toFixed(2)} (dikembalikan selepas tamat sewaan, tertakluk perjanjian)`] : []),
+      ``,
+      `Peringatan ringkas: pastikan lesen/permit PBT dipamerkan, gerai dalam sempadan lot, dan lot dibersihkan selepas setiap waktu niaga.`,
+      ``,
+      `Selamat berniaga & terima kasih!`,
+      `- Nurul Yaqeen Enterprise`,
+    ].join("\n");
+  }
   return [
     `Tempahan Disahkan!`,
     ``,
@@ -49,12 +75,15 @@ export default async function handler(req, res) {
         .single();
       if (error || !booking) return res.status(404).json({ error: "Tempahan tidak ditemui" });
 
-      const [proofUrl, signatureUrl] = await Promise.all([
+      const docEntries = Object.entries(booking.documents || {}).filter(([k]) => DOC_LABELS[k]);
+      const [proofUrl, signatureUrl, ...docUrls] = await Promise.all([
         signedUrl(booking.proof_image_url),
         signedUrl(booking.signature_url),
+        ...docEntries.map(([, path]) => signedUrl(path)),
       ]);
+      const documentLinks = docEntries.map(([k, path], i) => ({ key: k, label: DOC_LABELS[k], url: docUrls[i], isPdf: /\.pdf$/i.test(path) }));
 
-      return res.status(200).json({ booking: { ...booking, proofUrl, signatureUrl } });
+      return res.status(200).json({ booking: { ...booking, proofUrl, signatureUrl, documentLinks } });
     } catch (err) {
       console.error("admin booking detail error:", err);
       return res.status(500).json({ error: "Gagal memuatkan tempahan." });
