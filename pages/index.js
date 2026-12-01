@@ -8,7 +8,6 @@ import {
 import Head from "next/head";
 import { api, adminHeaders, printReceipt, printAgreement } from "../lib/apiClient";
 import FloorPlan from "../components/FloorPlan";
-import HeroArt from "../components/HeroArt";
 import { lotLabel, lotTitle, isStallLot, stallLocation, stallDeposit, packageEndDate, STALL_ZONE } from "../lib/lotLabel";
 
 /* ============================================================
@@ -2030,12 +2029,12 @@ export default function Home() {
       <main>
         {/* ---------- pembuka ---------- */}
         <section className="relative overflow-hidden bg-brand-800 text-white">
-          <HeroArt className="absolute inset-0 w-full h-full hidden lg:block" />
-          <HeroArt className="absolute bottom-0 left-0 w-full h-[420px] lg:hidden" />
+          <img src="/hero-site.jpg" alt="" aria-hidden="true"
+            className="absolute inset-0 w-full h-full object-cover object-center" />
           <div aria-hidden="true" className="absolute inset-0 hidden lg:block"
-            style={{ background: "linear-gradient(90deg,#133D2D 0%,#133D2D 34%,rgba(19,61,45,0.82) 50%,rgba(19,61,45,0.25) 72%,rgba(19,61,45,0.1) 100%)" }} />
+            style={{ background: "linear-gradient(90deg,rgba(19,61,45,0.97) 0%,rgba(19,61,45,0.92) 38%,rgba(19,61,45,0.55) 62%,rgba(19,61,45,0.25) 100%)" }} />
           <div aria-hidden="true" className="absolute inset-0 lg:hidden"
-            style={{ background: "linear-gradient(180deg,#133D2D 0%,#133D2D calc(100% - 420px),rgba(19,61,45,0.35) 100%)" }} />
+            style={{ background: "linear-gradient(180deg,rgba(19,61,45,0.95) 0%,rgba(19,61,45,0.9) 55%,rgba(19,61,45,0.5) 100%)" }} />
           <div className="relative max-w-6xl mx-auto px-4 pt-10 pb-14 grid lg:grid-cols-[1fr_420px] gap-8 items-start">
             <div>
               <h1 className="font-display font-bold text-[44px] sm:text-[56px] leading-[0.95] tracking-tight">
