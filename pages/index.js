@@ -2077,78 +2077,142 @@ export default function Home() {
         </section>
 
         {/* ---------- harga ikut zon (juga petunjuk warna peta) ---------- */}
-        <section className="max-w-6xl mx-auto px-4 pt-10">
-          <h2 className="font-display font-bold text-3xl">Harga ikut zon</h2>
-          <p className="text-sm text-slate-600 mt-1">Warna zon sama dengan warna petak pada peta di bawah.</p>
-          <div className="mt-5 grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {boot.zones.map((z) => {
-              const pkgs = boot.packages.filter((p) => p.zone_code === z.code);
-              const count = boot.lots.filter((l) => l.zone_code === z.code).length;
-              const free = boot.lots.filter((l) => l.zone_code === z.code && l.status === "available").length;
-              const isN = z.code === STALL_ZONE;
-              return (
-                <div key={z.code} className="bg-white rounded-xl border border-slate-200 p-4 flex gap-4">
-                  <span className="w-12 h-12 rounded-lg flex items-center justify-center font-display font-bold text-3xl text-brand-900 shrink-0"
-                    style={{ backgroundColor: ZONE_HEX[z.code] || "#64748b" }}>{isN ? "N" : z.code}</span>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold leading-tight">{isN ? "Lot niaga (gerai)" : `Zon ${z.code}`}</p>
-                    <p className="text-xs text-slate-500">{free} kosong daripada {count} {isN ? "gerai" : "petak"}</p>
-                    <ul className="mt-2 space-y-0.5">
-                      {pkgs.map((p) => (
-                        <li key={p.id} className="text-sm flex justify-between items-baseline gap-3">
-                          <span className="text-slate-600">{p.label.replace(/^Pakej /, "").replace(/^Niaga /, "")}</span>
-                          <span className="font-semibold tabular whitespace-nowrap">{pkgPriceText(p)}</span>
-                        </li>
-                      ))}
-                    </ul>
+        <section className="relative overflow-hidden">
+          <div aria-hidden="true" className="absolute inset-x-0 top-0 h-72 pointer-events-none"
+            style={{
+              backgroundImage: "repeating-linear-gradient(90deg, rgba(19,61,45,0.07) 0 2px, transparent 2px 76px)",
+              WebkitMaskImage: "linear-gradient(180deg,#000 0%,transparent 100%)",
+              maskImage: "linear-gradient(180deg,#000 0%,transparent 100%)",
+            }} />
+          <div className="relative max-w-6xl mx-auto px-4 pt-12 pb-12">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="font-display font-bold text-4xl">Harga ikut zon</h2>
+                <p className="text-sm text-slate-600 mt-1">Warna zon sama dengan warna petak pada peta di bawah.</p>
+              </div>
+              <p className="text-sm text-slate-600 flex items-center gap-2"><ShieldCheck size={16} className="text-brand-600" /> Harga tetap. Tiada caj tersembunyi.</p>
+            </div>
+            <div className="mt-6 grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {boot.zones.map((z) => {
+                const pkgs = boot.packages.filter((p) => p.zone_code === z.code);
+                const count = boot.lots.filter((l) => l.zone_code === z.code).length;
+                const free = boot.lots.filter((l) => l.zone_code === z.code && l.status === "available").length;
+                const isN = z.code === STALL_ZONE;
+                const hex = ZONE_HEX[z.code] || "#64748b";
+                const pct = count ? Math.round((free / count) * 100) : 0;
+                return (
+                  <div key={z.code} className="relative bg-white rounded-2xl shadow-[0_1px_2px_rgba(19,61,45,0.06),0_8px_24px_-12px_rgba(19,61,45,0.25)] overflow-hidden flex flex-col">
+                    <div aria-hidden="true" className="h-1.5" style={{ backgroundColor: hex }} />
+                    <div className="p-5 flex-1 flex flex-col">
+                      <div className="flex items-center gap-3">
+                        <span className="w-11 h-11 rounded-lg flex items-center justify-center font-display font-bold text-3xl text-brand-900 shrink-0"
+                          style={{ backgroundColor: hex }}>{isN ? "N" : z.code}</span>
+                        <div className="min-w-0">
+                          <p className="font-bold leading-tight">{isN ? "Lot niaga (gerai)" : `Zon ${z.code}`}</p>
+                          <p className="text-xs text-slate-500">{free > 0 ? `${free} kosong daripada ${count}` : `Penuh, ${count} ${isN ? "gerai" : "petak"} disewa`}</p>
+                        </div>
+                      </div>
+                      <div aria-hidden="true" className="mt-3 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                        <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: hex }} />
+                      </div>
+                      <ul className="mt-4 space-y-2 border-t border-dashed border-slate-200 pt-3">
+                        {pkgs.map((p) => (
+                          <li key={p.id} className="flex justify-between items-baseline gap-3">
+                            <span className="text-sm text-slate-600">{p.label.replace(/^Pakej /, "").replace(/^Niaga /, "")}</span>
+                            <span className="font-display font-bold text-xl tabular whitespace-nowrap text-ink">{pkgPriceText(p)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* ---------- cara menempah ---------- */}
+        <section className="bg-brand-50 border-y border-brand-100">
+          <div className="max-w-6xl mx-auto px-4 py-10">
+            <h2 className="font-display font-bold text-3xl">Cara menempah</h2>
+            <ol className="mt-6 grid md:grid-cols-3 gap-4">
+              {[
+                { icon: MapPin, t: "Pilih petak dan pakej", d: "Ketik petak kosong pada peta, kemudian pilih pakej dan tarikh mula." },
+                { icon: PenTool, t: "Isi butiran dan tandatangan", d: "Masukkan maklumat kenderaan dan tandatangan perjanjian sewa terus di telefon." },
+                { icon: CheckCircle2, t: "Bayar dan terima pengesahan", d: "Selesaikan bayaran. Resit dan pengesahan dihantar melalui WhatsApp." },
+              ].map((st, i) => (
+                <li key={st.t} className="bg-white rounded-2xl p-5 flex gap-4 border border-brand-100">
+                  <div className="relative shrink-0">
+                    <span className="w-12 h-12 rounded-full bg-brand-700 text-gold-400 flex items-center justify-center"><st.icon size={22} /></span>
+                    <span className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-gold-500 text-brand-900 text-xs font-bold flex items-center justify-center ring-2 ring-white">{i + 1}</span>
+                  </div>
+                  <div>
+                    <p className="font-bold">{st.t}</p>
+                    <p className="text-sm text-slate-600 mt-1 leading-relaxed">{st.d}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 
         {/* ---------- peta ---------- */}
-        <section className="max-w-6xl mx-auto px-4 pt-10">
-          <div className="flex flex-wrap items-end justify-between gap-3 mb-3">
-            <div>
-              <h2 className="font-display font-bold text-3xl">Pilih petak pada peta</h2>
-              <p className="text-sm text-slate-600 mt-1">Ketik petak yang kosong untuk mula menempah.<span className="lg:hidden"> Leret peta ke kiri dan kanan untuk lihat seluruh tapak.</span></p>
+        <section className="relative bg-brand-900 text-white overflow-hidden">
+          <div aria-hidden="true" className="absolute inset-0 pointer-events-none"
+            style={{
+              backgroundImage: "radial-gradient(circle at 15% 0%, rgba(212,174,87,0.16), transparent 45%), radial-gradient(circle at 90% 100%, rgba(78,146,112,0.25), transparent 50%)",
+            }} />
+          <div className="relative max-w-6xl mx-auto px-4 pt-12 pb-12">
+            <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
+              <div>
+                <h2 className="font-display font-bold text-4xl">Pilih petak pada peta</h2>
+                <p className="text-sm text-brand-100 mt-1">Ketik petak yang kosong untuk mula menempah.<span className="lg:hidden"> Leret peta ke kiri dan kanan untuk lihat seluruh tapak.</span></p>
+              </div>
+              <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-brand-100">
+                <li className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded border-2 border-slate-300 bg-slate-500/80" /> Kosong</li>
+                <li className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded border-2 border-amber-400 bg-amber-900/70" /> Menunggu pengesahan</li>
+                <li className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded border-2 border-slate-300 bg-slate-950" /> Disewa</li>
+              </ul>
             </div>
-            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
-              <li className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded border-2 border-slate-400 bg-slate-500/80" /> Kosong</li>
-              <li className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded border-2 border-amber-400 bg-amber-900/70" /> Menunggu pengesahan</li>
-              <li className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded border border-slate-500 bg-slate-800" /> Disewa</li>
-            </ul>
+            {adminUnlocked && (
+              <div className="mb-3 rounded-lg bg-gold-100 text-brand-900 text-sm px-3 py-2 flex items-center gap-2">
+                <ShieldCheck size={15} /> Mod admin aktif. Ketik mana-mana petak untuk lihat butiran penyewa.
+              </div>
+            )}
+            <div className="rounded-2xl ring-1 ring-white/10 shadow-2xl shadow-black/40">
+              <FloorPlan lots={boot.lots} zones={boot.zones} clickAll={adminUnlocked} onSelectLot={(l) => {
+                setPrefill(null);
+                if (adminUnlocked) setAdminLot(l); else setSelectedLot(l);
+              }} />
+            </div>
           </div>
-          {adminUnlocked && (
-            <div className="mb-3 rounded-lg bg-brand-50 border border-brand-200 text-brand-800 text-sm px-3 py-2 flex items-center gap-2">
-              <ShieldCheck size={15} /> Mod admin aktif. Ketik mana-mana petak untuk lihat butiran penyewa.
-            </div>
-          )}
-          <FloorPlan lots={boot.lots} zones={boot.zones} clickAll={adminUnlocked} onSelectLot={(l) => {
-            setPrefill(null);
-            if (adminUnlocked) setAdminLot(l); else setSelectedLot(l);
-          }} />
         </section>
 
         {/* ---------- lot niaga ---------- */}
         {stallLots.length > 0 && (
-          <section className="max-w-6xl mx-auto px-4 pt-6">
-            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-              <div aria-hidden="true" className="h-2.5" style={{ backgroundImage: "repeating-linear-gradient(90deg,#C69A3C 0 22px,#F6ECD3 22px 44px)" }} />
-              <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex gap-3">
-                  <Store size={22} className="text-gold-600 shrink-0 mt-0.5" />
+          <section className="max-w-6xl mx-auto px-4 pt-12">
+            <div className="relative rounded-2xl overflow-hidden bg-gradient-to-br from-gold-100 to-white border border-gold-300/60">
+              <div aria-hidden="true" className="h-4" style={{ backgroundImage: "repeating-linear-gradient(90deg,#E36414 0 28px,#F6ECD3 28px 56px)" }} />
+              <div aria-hidden="true" className="h-3" style={{ backgroundImage: "radial-gradient(circle at 14px -6px, #E36414 12px, transparent 13px), radial-gradient(circle at 42px -6px, #F6ECD3 12px, transparent 13px)", backgroundSize: "56px 12px" }} />
+              <div className="p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                <div className="flex gap-4">
+                  <span className="w-14 h-14 rounded-xl bg-brand-800 text-gold-400 flex items-center justify-center shrink-0"><Store size={26} /></span>
                   <div>
-                    <p className="font-semibold">Berniaga di tapak kami</p>
-                    <p className="text-sm text-slate-600 mt-0.5 max-w-xl">
-                      {stallLots.length} lot niaga di tepi Jalan Pangsapuri Desa Siswa. Sewa harian, mingguan atau bulanan, dengan perjanjian ditandatangani dalam talian.
+                    <p className="font-display font-bold text-3xl leading-tight">Berniaga di tapak kami</p>
+                    <p className="text-slate-700 mt-1 max-w-xl leading-relaxed">
+                      {stallLots.length} lot niaga di tepi Jalan Pangsapuri Desa Siswa, laluan harian pelajar dan penduduk. Sewa harian, mingguan atau bulanan, dengan perjanjian ditandatangani dalam talian.
                     </p>
+                    <div className="mt-3 flex flex-wrap gap-2 text-sm">
+                      <span className="px-3 py-1 rounded-full bg-white border border-gold-300 font-semibold">{stallsAvailable} gerai kosong</span>
+                      {(() => {
+                        const d = boot.packages.find((p) => p.zone_code === STALL_ZONE && p.unit === "hari");
+                        return d ? <span className="px-3 py-1 rounded-full bg-white border border-gold-300">Dari RM{Number(d.price).toFixed(0)} sehari</span> : null;
+                      })()}
+                    </div>
                   </div>
                 </div>
-                <button onClick={openFirstFreeStall} className="h-11 px-5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold flex items-center justify-center gap-1 shrink-0">
-                  Tempah lot niaga <ChevronRight size={16} />
+                <button onClick={openFirstFreeStall} className="h-12 px-6 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-semibold flex items-center justify-center gap-1 shrink-0">
+                  Tempah lot niaga <ChevronRight size={18} />
                 </button>
               </div>
             </div>
@@ -2156,8 +2220,8 @@ export default function Home() {
         )}
 
         {/* ---------- terma ---------- */}
-        <section className="max-w-6xl mx-auto px-4 pt-6 pb-12">
-          <details className="bg-white rounded-xl border border-slate-200 p-4 text-sm text-slate-600">
+        <section className="max-w-6xl mx-auto px-4 pt-6 pb-14">
+          <details className="bg-white rounded-2xl border border-slate-200 p-5 text-sm text-slate-600">
             <summary className="font-semibold text-ink cursor-pointer">Terma &amp; syarat pembatalan</summary>
             <ul className="mt-3 space-y-1.5 list-disc pl-5">
               <li>Notis bertulis sekurang-kurangnya <strong>2 minggu</strong> diperlukan sebelum tarikh penamatan sewaan yang diingini.</li>
