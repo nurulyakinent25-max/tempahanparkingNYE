@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { lotLabel, stallFormerLots, STALL_MIN, STALL_MAX } from "../lib/lotLabel";
+import { lotLabel, stallLocation } from "../lib/lotLabel";
 
 /* ============================================================
    PETA TAPAK — v3
@@ -77,13 +77,13 @@ const GRID_TOP = 296;
 function buildLayout() {
   const positions = {};
 
-  // Kolum A: bekas lot 1-10 kini 5 LOT NIAGA (N1-N5 = lot_number 101-105),
-  // setiap gerai setinggi 2 petak parkir.
-  for (let n = STALL_MIN; n <= STALL_MAX; n++) {
-    const i = n - STALL_MIN;
-    positions[n] = { x: COL_X.A, y: GRID_TOP + i * (STALL_H + GAP), w: BOX_W, h: STALL_H, stall: true };
+  // LOT NIAGA (setiap gerai setinggi 2 petak parkir):
+  //  - Kolum B: N1-N4 (lot_number 101-104) di bekas lot 18-11, N5 (105) di laluan bawah lot 11
+  //  - Kolum A: N6-N10 (lot_number 106-110) di bekas lot 1-10
+  for (let i = 0; i < 5; i++) {
+    positions[101 + i] = { x: COL_X.B, y: GRID_TOP + i * (STALL_H + GAP), w: BOX_W, h: STALL_H, stall: true };
+    positions[106 + i] = { x: COL_X.A, y: GRID_TOP + i * (STALL_H + GAP), w: BOX_W, h: STALL_H, stall: true };
   }
-  columnLots([18,17,16,15,14,13,12,11], COL_X.B, GRID_TOP).forEach((p) => (positions[p.n] = { x: p.x, y: p.y, w: BOX_W, h: BOX_H }));
   columnLots([26,25,24,23,22,21,20,19], COL_X.C, GRID_TOP).forEach((p) => (positions[p.n] = { x: p.x, y: p.y, w: BOX_W, h: BOX_H }));
   columnLots([27,28,29,30,31,32,33,34], COL_X.D, GRID_TOP).forEach((p) => (positions[p.n] = { x: p.x, y: p.y, w: BOX_W, h: BOX_H }));
   columnLots([42,41,40,39,38,37,36,35], COL_X.E, GRID_TOP).forEach((p) => (positions[p.n] = { x: p.x, y: p.y, w: BOX_W, h: BOX_H }));
@@ -149,7 +149,7 @@ function formatShortDateTime(dateStr) {
   return `${date} ${time}`;
 }
 
-function LotBox({ n, pos, zoneCode, status, plateNumber, endDate, isDaily, onClick }) {
+function LotBox({ n, pos, zoneCode, status, plateNumber, endDate, isDaily, onClick, clickAll }) {
   const isAvailable = status === "available";
   const isPending = status === "pending";
   const isOccupied = status === "occupied";
@@ -162,9 +162,9 @@ function LotBox({ n, pos, zoneCode, status, plateNumber, endDate, isDaily, onCli
   return (
     <g
       transform={`translate(${pos.x},${pos.y})`}
-      onClick={() => isAvailable && onClick({ lot_number: n, zone_code: zoneCode, status })}
-      style={{ cursor: isAvailable ? "pointer" : "default" }}
-      className={isAvailable ? "transition-opacity hover:opacity-75" : ""}
+      onClick={() => (isAvailable || clickAll) && onClick({ lot_number: n, zone_code: zoneCode, status })}
+      style={{ cursor: isAvailable || clickAll ? "pointer" : "default" }}
+      className={isAvailable || clickAll ? "transition-opacity hover:opacity-75" : ""}
     >
       <rect width={pos.w} height={pos.h} rx="6" fill={fill} stroke={stroke} strokeWidth={isAvailable ? 2.5 : 1.6} />
 
@@ -209,9 +209,9 @@ function StallBox({ n, pos, status, businessName, businessHours, endDate, onClic
           </g>
         ))}
       </g>
-      <text x="10" y="50" fontSize="22" fontWeight="800" fontFamily="ui-monospace, monospace" fill="#fff7ed">{lotLabel(n)}</text>
-      <text x="50" y="46" fontSize="9" fontWeight="800" fill="#fdba74" letterSpacing="0.4">LOT NIAGA</text>
-      <text x={pos.w / 2} y="68" textAnchor="middle" fontSize="8" fontWeight="500" fill="#d6d3d1">bekas lot parkir {stallFormerLots(n)}</text>
+      <text x="10" y="50" fontSize={lotLabel(n).length > 2 ? 18 : 22} fontWeight="800" fontFamily="ui-monospace, monospace" fill="#fff7ed">{lotLabel(n)}</text>
+      <text x={lotLabel(n).length > 2 ? 53 : 50} y="46" fontSize="9" fontWeight="800" fill="#fdba74" letterSpacing="0.4">LOT NIAGA</text>
+      <text x={pos.w / 2} y="68" textAnchor="middle" fontSize="8" fontWeight="500" fill="#d6d3d1">{stallLocation(n)}</text>
       {isAvailable ? (
         <text x={pos.w / 2} y={pos.h - 22} textAnchor="middle" fontSize="11" fontWeight="700" fill="#86efac">KOSONG</text>
       ) : (
@@ -257,7 +257,8 @@ function BoomGate({ x, y, rotate = 0 }) {
   );
 }
 
-export default function FloorPlan({ lots, zones, onSelectLot }) {
+// clickAll: mod admin - lot yang disewa/menunggu juga boleh diklik (untuk lihat butiran penyewa).
+export default function FloorPlan({ lots, zones, onSelectLot, clickAll = false }) {
   const lotByNumber = useMemo(() => {
     const m = {};
     lots.forEach((l) => (m[l.lot_number] = l));
@@ -276,7 +277,7 @@ export default function FloorPlan({ lots, zones, onSelectLot }) {
           <p className="text-xs text-slate-400">Ketik lot parkir atau gerai niaga untuk tempah &middot; Leret ke kiri atau kanan untuk lihat keseluruhan</p>
         </div>
         <div className="flex flex-wrap justify-end gap-x-3 gap-y-1">
-          {zones.map((z) => <ZoneChip key={z.code} code={z.code} label={z.code === "N" ? "Lot Niaga (N1–N5)" : z.tagline} />)}
+          {zones.map((z) => <ZoneChip key={z.code} code={z.code} label={z.code === "N" ? "Lot Niaga (N1–N10)" : z.tagline} />)}
         </div>
       </div>
 
@@ -323,10 +324,14 @@ export default function FloorPlan({ lots, zones, onSelectLot }) {
 
           {/* label zon niaga di atas kolum gerai */}
           {lots.some((l) => l.zone_code === "N") && (
-            <g transform={`translate(${COL_X.A + BOX_W / 2},${GRID_TOP - 24})`}>
-              <rect x="-54" y="-11" width="108" height="22" rx="5" fill={ZONE_ACCENT.N} />
-              <text x="0" y="4" textAnchor="middle" fontSize="11" fontWeight="800" fill="#1c1917" letterSpacing="1">ZON NIAGA</text>
-            </g>
+            <>
+              {[COL_X.A, COL_X.B].map((cx) => (
+                <g key={cx} transform={`translate(${cx + BOX_W / 2},${GRID_TOP - 24})`}>
+                  <rect x="-54" y="-11" width="108" height="22" rx="5" fill={ZONE_ACCENT.N} />
+                  <text x="0" y="4" textAnchor="middle" fontSize="11" fontWeight="800" fill="#1c1917" letterSpacing="1">ZON NIAGA</text>
+                </g>
+              ))}
+            </>
           )}
 
           {/* semua lot */}
@@ -359,6 +364,7 @@ export default function FloorPlan({ lots, zones, onSelectLot }) {
                 endDate={data.until_display || data.end_date}
                 isDaily={data.is_daily}
                 onClick={onSelectLot}
+                clickAll={clickAll}
               />
             );
           })}

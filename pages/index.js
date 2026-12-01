@@ -8,7 +8,7 @@ import {
 import Head from "next/head";
 import { api, adminHeaders, printReceipt, printAgreement } from "../lib/apiClient";
 import FloorPlan from "../components/FloorPlan";
-import { lotLabel, lotTitle, isStallLot, stallFormerLots, stallDeposit, packageEndDate, STALL_ZONE } from "../lib/lotLabel";
+import { lotLabel, lotTitle, isStallLot, stallLocation, stallDeposit, packageEndDate, STALL_ZONE } from "../lib/lotLabel";
 
 /* ============================================================
    Warna & label zon (paparan sahaja - data sebenar datang dari DB)
@@ -66,12 +66,12 @@ const VENDOR_DOCS = [
 function generateVendorContractText(b, pkg, settings) {
   const deposit = Number(b.deposit_amount || 0);
   const rent = Number(b.total_price || 0) - deposit;
-  const lotName = `${lotTitle(b.lot_number)} (bekas lot parkir ${stallFormerLots(b.lot_number)})`;
+  const lotName = `${lotTitle(b.lot_number)} (${stallLocation(b.lot_number)})`;
   return [
     `PERJANJIAN SEWAAN LOT NIAGA (GERAI)`,
     `Perjanjian ini dibuat pada ${fmtDateMY(b.created_at || todayStr())} di antara:\n\n1. ${settings.landlord_name}, No. Kad Pengenalan ${settings.landlord_ic}, wakil kepada Nurul Yaqeen Enterprise, beralamat di Lot 7959, Jalan Anggerik, 86400 Parit Raja, Johor, yang selepas ini dirujuk sebagai "Tuan Tanah";\n\nDAN\n\n2. ${b.renter_name}, No. Kad Pengenalan: ${b.ic_number}, No. Telefon: ${b.phone}, beralamat di ${b.address}, bagi perniagaan ${b.business_name || "-"}${b.ssm_number ? ` (No. SSM: ${b.ssm_number})` : ""}, yang selepas ini dirujuk sebagai "Peniaga".`,
     `JADUAL SEWAAN\nLot Niaga: ${lotName}\nJenis perniagaan: ${b.business_type || "-"}\nProduk dijual: ${b.products || "-"}\nPakej: ${pkg?.label || "-"}\nTempoh Sewaan: ${fmtDateMY(b.start_date)} hingga ${fmtDateMY(b.end_date)}\nWaktu Niaga: ${b.business_hours || "-"}\nSewa: ${fmtRM(rent)}\nDeposit Cagaran (dikembalikan): ${fmtRM(deposit)}\nJumlah dibayar: ${fmtRM(b.total_price)}`,
-    `1. TAFSIRAN\n"Tapak" bermaksud ${settings.site_address}. "Lot Niaga" bermaksud ruang berniaga bertanda N1 hingga N5 di Tapak, setiap satu berkeluasan bersamaan dua (2) petak parkir. "PBT" bermaksud Pihak Berkuasa Tempatan yang berkenaan.`,
+    `1. TAFSIRAN\n"Tapak" bermaksud ${settings.site_address}. "Lot Niaga" bermaksud ruang berniaga bertanda N1 hingga N10 di Tapak, setiap satu berkeluasan lebih kurang dua (2) petak parkir. "PBT" bermaksud Pihak Berkuasa Tempatan yang berkenaan.`,
     `2. BUTIRAN LOT NIAGA DAN TUJUAN KEGUNAAN\n2.1 Tuan Tanah menyewakan Lot Niaga dalam Jadual Sewaan kepada Peniaga.\n2.2 Lot Niaga hanya boleh digunakan untuk jenis perniagaan yang diisytiharkan. Perubahan jenis perniagaan memerlukan kebenaran bertulis Tuan Tanah.\n2.3 Pemilikan sah Tapak kekal pada Tuan Tanah; Perjanjian ini hanya memberi hak penggunaan.\n2.4 Peniaga menerima Lot Niaga dalam keadaan sedia ada.`,
     `3. TEMPOH SEWAAN DAN WAKTU NIAGA\n3.1 Tempoh Sewaan adalah seperti dalam Jadual Sewaan, kecuali ditamatkan lebih awal menurut Fasal 11.\n3.2 Peniaga hanya boleh berniaga dalam Waktu Niaga. Persediaan boleh dimulakan paling awal 30 minit sebelum, dan Lot Niaga mesti dikosongkan sepenuhnya dalam masa 30 minit selepas Waktu Niaga tamat.\n3.3 Pelanjutan hendaklah ditempah semula melalui laman tempahan, tertakluk kepada kekosongan.`,
     `4. SEWA, DEPOSIT CAGARAN DAN BAYARAN\n4.1 Sewa dan Deposit Cagaran hendaklah dijelaskan penuh sebelum tarikh mula melalui ${b.payment_method === "online" ? "Pembayaran Online (Kad/FPX)" : `pemindahan bank ke akaun ${settings.bank_account}`}. Tempahan hanya sah selepas disahkan oleh Tuan Tanah.\n4.2 Deposit Cagaran dikembalikan dalam tempoh 14 hari selepas Tempoh Sewaan tamat dan Lot Niaga diserahkan semula dalam keadaan bersih dan baik, selepas ditolak tunggakan, kos pembersihan atau kos membaiki kerosakan yang berpunca daripada Peniaga.\n4.3 Sewa bagi tempoh yang telah ditempah tidak dikembalikan sekiranya Peniaga tidak berniaga atau menamatkan sewaan lebih awal, kecuali dipersetujui secara bertulis oleh Tuan Tanah.`,
@@ -285,7 +285,7 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
   // Tempoh pengecualian sementara: Pakej Harian boleh ditempah utk SEMUA
   // zon (bukan Zon C sahaja) jika admin tetapkan tempoh di Tetapan.
   const dailyOverrideActive = !!(settings.daily_override_start && settings.daily_override_end);
-  // Lot Niaga (gerai N1-N5): borang khas peniaga, pakej niaga sahaja.
+  // Lot Niaga (gerai N1-N10): borang khas peniaga, pakej niaga sahaja.
   const isStall = lot.zone_code === STALL_ZONE;
   const availablePkgs = packages.filter((p) => p.zone_code === lot.zone_code || (dailyOverrideActive && p.id === "harian" && !isStall));
 
@@ -523,7 +523,7 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
                 </span>
               )}
             </h3>
-            <p className="text-xs text-slate-500">{isStall ? `Zon Niaga · bekas lot parkir ${stallFormerLots(lot.lot_number)} · tepi Jalan Pangsapuri Desa Siswa` : `${zone.name} · ${zone.tagline}`}</p>
+            <p className="text-xs text-slate-500">{isStall ? `Zon Niaga · ${stallLocation(lot.lot_number)}` : `${zone.name} · ${zone.tagline}`}</p>
           </div>
           <button onClick={onClose} aria-label="Tutup"><X size={20} className="text-slate-400" /></button>
         </div>
@@ -1390,7 +1390,7 @@ function BulkBookingForm({ adminSecret, lots, onDone }) {
   );
 }
 
-function AdminDashboard({ adminSecret, zones, packages, settings, onClose, onLogout, onChanged }) {
+function AdminDashboard({ adminSecret, zones, packages, settings, onClose, onLogout, onChanged, initialBookingId }) {
   const [tab, setTab] = useState("pending");
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -1430,6 +1430,12 @@ function AdminDashboard({ adminSecret, zones, packages, settings, onClose, onLog
   const openBooking = async (id) => {
     try { const { booking } = await api.get(`/api/admin/bookings/${id}`, h); setSelected(booking); } catch {}
   };
+
+  // Dibuka dari peta (mod admin): terus tunjuk butiran penuh tempahan itu.
+  useEffect(() => {
+    if (initialBookingId) { setTab("all"); openBooking(initialBookingId); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialBookingId]);
 
   const decide = async (decision) => {
     if (!selected) return;
@@ -1712,6 +1718,79 @@ function AdminDashboard({ adminSecret, zones, packages, settings, onClose, onLog
 }
 
 /* ============================================================
+   AdminLotPanel — mod admin: klik lot pada peta untuk lihat butiran
+   penyewa semasa & akan datang bagi lot tersebut.
+   ============================================================ */
+function AdminLotPanel({ lot, adminSecret, onClose, onOpenFull, onBook }) {
+  const [rows, setRows] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let alive = true;
+    api.get(`/api/admin/bookings/by-lot?lot=${lot.lot_number}`, adminHeaders(adminSecret))
+      .then((d) => { if (alive) setRows(d.bookings || []); })
+      .catch((e) => { if (alive) setError(e.message || "Gagal memuatkan butiran lot."); });
+    return () => { alive = false; };
+  }, [lot.lot_number, adminSecret]);
+
+  const stall = isStallLot(lot.lot_number);
+  const today = todayStr();
+  const statusLabel = (b) => b.status === "menunggu_admin" ? "Menunggu pengesahan" : (b.start_date <= today ? "Sedang menyewa" : "Akan datang");
+  const statusCls = (b) => b.status === "menunggu_admin" ? "bg-amber-50 text-amber-700" : (b.start_date <= today ? "bg-green-50 text-green-700" : "bg-blue-50 text-blue-700");
+  const waNumber = (p) => { const d = String(p || "").replace(/[^0-9]/g, ""); return d.startsWith("0") ? `6${d}` : d; };
+
+  return (
+    <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-3 z-50" onClick={onClose}>
+      <div className="bg-white rounded-xl w-full max-w-md max-h-[90vh] overflow-hidden flex flex-col" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between p-4 border-b">
+          <div>
+            <h3 className="font-bold text-slate-800 flex items-center gap-2">
+              <ShieldCheck size={17} className="text-blue-600" /> {lotTitle(lot.lot_number)}
+            </h3>
+            <p className="text-xs text-slate-500">{stall ? `Zon Niaga · ${stallLocation(lot.lot_number)}` : "Butiran penyewa (mod admin)"}</p>
+          </div>
+          <button onClick={onClose} aria-label="Tutup"><X size={20} className="text-slate-400" /></button>
+        </div>
+        <div className="p-4 overflow-y-auto space-y-3">
+          {error && <p className="text-sm text-red-600">{error}</p>}
+          {!error && rows === null && <p className="text-sm text-slate-400 flex items-center gap-2"><Loader2 size={15} className="animate-spin" /> Memuatkan...</p>}
+          {rows && rows.length === 0 && <p className="text-sm text-slate-500">Lot ini kosong &mdash; tiada tempahan semasa atau akan datang.</p>}
+          {rows && rows.map((b) => (
+            <div key={b.id} className="rounded-lg border border-slate-200 p-3 text-sm space-y-1">
+              <div className="flex items-start justify-between gap-2">
+                <p className="font-semibold text-slate-800">{b.renter_name}</p>
+                <span className={`text-[11px] px-2 py-0.5 rounded shrink-0 ${statusCls(b)}`}>{statusLabel(b)}</span>
+              </div>
+              {b.business_name && <p className="text-orange-700 font-medium">{b.business_name}{b.business_hours ? ` · ${b.business_hours}` : ""}</p>}
+              <p><span className="text-slate-500">IC:</span> {b.ic_number}</p>
+              <p><span className="text-slate-500">Telefon:</span> {b.phone}</p>
+              <p><span className="text-slate-500">Alamat:</span> {b.address}</p>
+              {!stall && <p><span className="text-slate-500">Kenderaan:</span> {[b.vehicle_type, b.vehicle_brand, b.vehicle_color].filter(Boolean).join(" · ")} · <b>{b.plate_number}</b></p>}
+              {stall && b.products && <p><span className="text-slate-500">Produk:</span> {b.products}</p>}
+              <p><span className="text-slate-500">Pakej:</span> {b.packages?.label || b.package_id || "Tempahan Pukal"}</p>
+              <p><span className="text-slate-500">Tempoh:</span> {fmtDateMY(b.start_date)} - {fmtDateMY(b.end_date)}</p>
+              <p><span className="text-slate-500">Bayaran:</span> {fmtRM(b.total_price)} · {b.payment_status === "paid" ? "Dibayar" : "Belum disahkan"}</p>
+              <div className="flex gap-2 pt-1.5">
+                <a href={`https://wa.me/${waNumber(b.phone)}`} target="_blank" rel="noreferrer"
+                  className="flex-1 py-2 rounded-lg bg-green-600 text-white text-xs font-medium flex items-center justify-center gap-1">
+                  <MessageCircle size={13} /> WhatsApp
+                </a>
+                <button onClick={() => onOpenFull(b.id)}
+                  className="flex-1 py-2 rounded-lg border border-slate-300 text-slate-700 text-xs font-medium flex items-center justify-center gap-1">
+                  <Eye size={13} /> Butiran penuh
+                </button>
+              </div>
+            </div>
+          ))}
+          <button onClick={onBook} className="w-full py-2.5 rounded-lg border border-blue-300 text-blue-700 text-sm font-medium flex items-center justify-center gap-1">
+            <Plus size={15} /> Buat tempahan untuk lot ini
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================
    ImageLightbox — paparan zum (in/out) untuk gambar (bukti bayaran,
    tandatangan, dsb.) supaya butiran kecil senang disemak.
    ============================================================ */
@@ -1829,6 +1908,8 @@ export default function Home() {
   const [showLookup, setShowLookup] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
   const [showLayout, setShowLayout] = useState(false);
+  const [adminLot, setAdminLot] = useState(null); // mod admin: lot yang diklik pada peta
+  const [adminOpenBooking, setAdminOpenBooking] = useState(null);
   const [adminUnlocked, setAdminUnlocked] = useState(false);
   const [adminSecret, setAdminSecret] = useState("");
   const [pwInput, setPwInput] = useState("");
@@ -1863,6 +1944,7 @@ export default function Home() {
 
   const handleAdminLogout = () => {
     try { sessionStorage.removeItem("adminSecret"); } catch {}
+    setAdminLot(null);
     setAdminUnlocked(false);
     setAdminSecret("");
     setShowAdmin(false);
@@ -1974,7 +2056,7 @@ export default function Home() {
         {stallLots.length > 0 && (
           <div className="bg-gradient-to-r from-orange-500 to-amber-500 rounded-xl p-4 mb-4 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
             <div>
-              <p className="font-bold flex items-center gap-2"><Store size={18} /> Sewa Lot Niaga (Gerai) N1&ndash;N5</p>
+              <p className="font-bold flex items-center gap-2"><Store size={18} /> Sewa Lot Niaga (Gerai) N1&ndash;N10</p>
               <p className="text-xs text-orange-50 mt-0.5">Tepi Jalan Pangsapuri Desa Siswa &middot; Harian, Mingguan &amp; Bulanan &middot; Tempah &amp; tandatangan perjanjian terus dalam talian</p>
             </div>
             <button onClick={openFirstFreeStall} className="bg-white text-orange-600 text-sm font-semibold px-4 py-2 rounded-lg flex items-center justify-center gap-1 shrink-0">
@@ -1997,7 +2079,15 @@ export default function Home() {
           }}
         />
 
-        <FloorPlan lots={boot.lots} zones={boot.zones} onSelectLot={(l) => { setPrefill(null); setSelectedLot(l); }} />
+        {adminUnlocked && (
+          <div className="mb-2 rounded-lg bg-blue-50 border border-blue-200 text-blue-800 text-xs px-3 py-2 flex items-center gap-2">
+            <ShieldCheck size={14} /> Mod admin aktif &mdash; ketik mana-mana lot untuk lihat butiran penyewa.
+          </div>
+        )}
+        <FloorPlan lots={boot.lots} zones={boot.zones} clickAll={adminUnlocked} onSelectLot={(l) => {
+          setPrefill(null);
+          if (adminUnlocked) setAdminLot(l); else setSelectedLot(l);
+        }} />
         <p className="text-center text-[11px] text-slate-400 mt-2">Ketik mana-mana lot parkir atau gerai niaga untuk membuat tempahan.</p>
 
         <details className="mt-4 bg-white rounded-lg border border-slate-200 p-3 text-xs text-slate-600">
@@ -2015,6 +2105,13 @@ export default function Home() {
         <BookingModal lot={selectedLot} zones={boot.zones} packages={boot.packages} settings={boot.settings}
           initialPkgId={prefill?.pkgId} initialStartDate={prefill?.startDate}
           onClose={() => { setSelectedLot(null); setPrefill(null); }} onSubmitted={loadBoot} />
+      )}
+
+      {adminLot && adminUnlocked && (
+        <AdminLotPanel lot={adminLot} adminSecret={adminSecret}
+          onClose={() => setAdminLot(null)}
+          onOpenFull={(id) => { setAdminLot(null); setAdminOpenBooking(id); setShowAdmin(true); }}
+          onBook={() => { const l = adminLot; setAdminLot(null); setSelectedLot(l); }} />
       )}
 
       {showLookup && <LookupBooking onClose={() => setShowLookup(false)} />}
@@ -2040,7 +2137,8 @@ export default function Home() {
 
       {showAdmin && adminUnlocked && (
         <AdminDashboard adminSecret={adminSecret} zones={boot.zones} packages={boot.packages} settings={boot.settings}
-          onClose={() => setShowAdmin(false)}
+          initialBookingId={adminOpenBooking}
+          onClose={() => { setShowAdmin(false); setAdminOpenBooking(null); }}
           onLogout={handleAdminLogout}
           onChanged={loadBoot} />
       )}
