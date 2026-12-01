@@ -170,13 +170,13 @@ function LotBox({ n, pos, zoneCode, status, plateNumber, endDate, isDaily, onCli
 
       {(isOccupied || isPending) ? (
         <>
-          <text x={pos.w / 2} y={pos.h * 0.24} textAnchor="middle" fontSize={narrow ? "13" : "14"} fontWeight="800" fontFamily="ui-monospace, monospace" fill={textColor}>{n}</text>
+          <text x={pos.w / 2} y={pos.h * 0.24} textAnchor="middle" fontSize={narrow ? "15" : "16"} fontWeight="700" fontFamily="'Barlow Condensed', sans-serif" fill={textColor}>{n}</text>
           <text x={pos.w / 2} y={pos.h * 0.5} textAnchor="middle" fontSize={narrow ? "10.5" : "12.5"} fontWeight="700" fontFamily="ui-monospace, monospace" fill="#f8fafc" letterSpacing="0.3">{plateNumber || "-"}</text>
           <text x={pos.w / 2} y={pos.h * 0.72} textAnchor="middle" fontSize={narrow ? "8.5" : "9.5"} fontWeight="500" fill={isPending ? "#fde68a" : "#94a3b8"}>{isPending ? "menunggu" : "hingga"}</text>
           {!isPending && <text x={pos.w / 2} y={pos.h * 0.86} textAnchor="middle" fontSize={narrow ? "8" : "9"} fontWeight="500" fill="#94a3b8">{untilText}</text>}
         </>
       ) : (
-        <text x={pos.w / 2} y={pos.h / 2 + 6} textAnchor="middle" fontSize="19" fontWeight="700" fontFamily="ui-monospace, monospace" fill={textColor}>{n}</text>
+        <text x={pos.w / 2} y={pos.h / 2 + 8} textAnchor="middle" fontSize="24" fontWeight="700" fontFamily="'Barlow Condensed', sans-serif" fill={textColor}>{n}</text>
       )}
     </g>
   );
@@ -209,7 +209,7 @@ function StallBox({ n, pos, status, businessName, businessHours, endDate, onClic
           </g>
         ))}
       </g>
-      <text x="10" y="50" fontSize={lotLabel(n).length > 2 ? 18 : 22} fontWeight="800" fontFamily="ui-monospace, monospace" fill="#fff7ed">{lotLabel(n)}</text>
+      <text x="10" y="50" fontSize={lotLabel(n).length > 2 ? 22 : 25} fontWeight="700" fontFamily="'Barlow Condensed', sans-serif" fill="#fff7ed">{lotLabel(n)}</text>
       <text x={lotLabel(n).length > 2 ? 53 : 50} y="46" fontSize="9" fontWeight="800" fill="#fdba74" letterSpacing="0.4">LOT NIAGA</text>
       <text x={pos.w / 2} y="68" textAnchor="middle" fontSize="8" fontWeight="500" fill="#d6d3d1">{stallLocation(n)}</text>
       {isAvailable ? (
@@ -270,17 +270,7 @@ export default function FloorPlan({ lots, zones, onSelectLot, clickAll = false }
   const lane3Mid = (COL_X.E + BOX_W + COL_X.F) / 2;
 
   return (
-    <div className="rounded-xl border border-slate-700 bg-slate-900 p-3 mb-4 overflow-hidden">
-      <div className="flex items-center justify-between px-1 pb-2">
-        <div>
-          <p className="text-xs font-bold text-slate-200 tracking-wide">PETA TAPAK</p>
-          <p className="text-xs text-slate-400">Ketik lot parkir atau gerai niaga untuk tempah &middot; Leret ke kiri atau kanan untuk lihat keseluruhan</p>
-        </div>
-        <div className="flex flex-wrap justify-end gap-x-3 gap-y-1">
-          {zones.map((z) => <ZoneChip key={z.code} code={z.code} label={z.code === "N" ? "Lot Niaga (N1–N10)" : z.tagline} />)}
-        </div>
-      </div>
-
+    <div className="rounded-xl bg-slate-900 p-2 sm:p-3 overflow-hidden">
       <div className="overflow-x-auto rounded-lg" style={{ border: "4px solid #14532d" }}>
         <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className="w-full min-w-[1180px] block" style={{ background: ASPHALT }}>
           {/* jalur atas: papan tanda "Keluar Masuk Utama" (kedudukan baharu) + anak panah arah */}

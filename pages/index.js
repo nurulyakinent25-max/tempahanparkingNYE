@@ -8,25 +8,33 @@ import {
 import Head from "next/head";
 import { api, adminHeaders, printReceipt, printAgreement } from "../lib/apiClient";
 import FloorPlan from "../components/FloorPlan";
+import HeroArt from "../components/HeroArt";
 import { lotLabel, lotTitle, isStallLot, stallLocation, stallDeposit, packageEndDate, STALL_ZONE } from "../lib/lotLabel";
 
 /* ============================================================
    Warna & label zon (paparan sahaja - data sebenar datang dari DB)
    ============================================================ */
 const ZONE_META = {
-  A: { color: "blue" },
+  A: { color: "sky" },
   B: { color: "teal" },
   C: { color: "amber" },
   N: { color: "orange" },
 };
 const COLOR_MAP = {
-  blue: { bg: "bg-blue-50", border: "border-blue-300", text: "text-blue-700", ring: "ring-blue-500", chip: "bg-blue-100 text-blue-700" },
+  sky: { bg: "bg-sky-50", border: "border-sky-300", text: "text-sky-700", ring: "ring-sky-500", chip: "bg-sky-100 text-sky-700" },
   teal: { bg: "bg-teal-50", border: "border-teal-300", text: "text-teal-700", ring: "ring-teal-500", chip: "bg-teal-100 text-teal-700" },
   amber: { bg: "bg-amber-50", border: "border-amber-300", text: "text-amber-700", ring: "ring-amber-500", chip: "bg-amber-100 text-amber-700" },
   orange: { bg: "bg-orange-50", border: "border-orange-300", text: "text-orange-700", ring: "ring-orange-500", chip: "bg-orange-100 text-orange-700" },
 };
 
 const fmtRM = (n) => `RM ${Number(n || 0).toFixed(2)}`;
+// Warna zon (sama dengan peta tapak).
+const ZONE_HEX = { A: "#60a5fa", B: "#2dd4bf", C: "#fbbf24", N: "#f97316" };
+const pkgPriceText = (p) => {
+  const rm = `RM${Number(p.price).toFixed(0)}`;
+  if (p.mode === "fixed") return `${rm} / ${p.duration_months} bulan`;
+  return `${rm} / ${p.unit}`;
+};
 const todayStr = () => new Date().toISOString().slice(0, 10);
 function fmtDateMY(dateStr) {
   if (!dateStr) return "-";
@@ -256,11 +264,11 @@ function AvailabilityCalendar({ busyRanges, selectedDate, onSelectDate, mode = "
               disabled={disabled}
               onClick={() => handleClick(c.dateStr)}
               className={`aspect-square rounded-lg text-xs font-medium flex items-center justify-center border transition-colors
-                ${isSelected ? "bg-blue-600 text-white border-blue-600"
-                  : isInRange ? "bg-blue-100 text-blue-700 border-blue-200"
+                ${isSelected ? "bg-brand-600 text-white border-brand-600"
+                  : isInRange ? "bg-brand-100 text-brand-700 border-brand-200"
                   : c.busy ? "bg-slate-700 text-slate-400 border-slate-700 cursor-not-allowed"
                   : c.past ? "bg-slate-50 text-slate-300 border-slate-100 cursor-not-allowed"
-                  : "bg-white text-slate-700 border-slate-300 hover:border-blue-400 hover:bg-blue-50"}`}
+                  : "bg-white text-slate-700 border-slate-300 hover:border-brand-400 hover:bg-brand-50"}`}
             >
               {c.day}
             </button>
@@ -268,8 +276,8 @@ function AvailabilityCalendar({ busyRanges, selectedDate, onSelectDate, mode = "
         })}
       </div>
       <div className="flex items-center gap-3 mt-2.5 text-[10px] text-slate-500 flex-wrap">
-        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-blue-600" /> Dipilih</span>
-        {mode === "range" && <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-blue-100 border border-blue-200" /> Dalam julat</span>}
+        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-brand-600" /> Dipilih</span>
+        {mode === "range" && <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-brand-100 border border-brand-200" /> Dalam julat</span>}
         <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border border-slate-300" /> Kosong</span>
         <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-slate-700" /> Ditempah</span>
       </div>
@@ -486,7 +494,7 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
               <MessageCircle size={16} /> WhatsApp
             </a>
             <a href={mailLink || "#"} onClick={(e) => !mailLink && e.preventDefault()}
-              className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-medium ${mailLink ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-400 cursor-not-allowed"}`}>
+              className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-medium ${mailLink ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-400 cursor-not-allowed"}`}>
               <Mail size={16} /> Emel
             </a>
           </div>
@@ -527,7 +535,7 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
           </div>
           <button onClick={onClose} aria-label="Tutup"><X size={20} className="text-slate-400" /></button>
         </div>
-        <div className="flex px-4 pt-3 gap-1">{[1, 2, 3, 4].map((s) => <div key={s} className={`h-1 flex-1 rounded-full ${s <= step ? "bg-blue-600" : "bg-slate-200"}`} />)}</div>
+        <div className="flex px-4 pt-3 gap-1">{[1, 2, 3, 4].map((s) => <div key={s} className={`h-1 flex-1 rounded-full ${s <= step ? "bg-brand-600" : "bg-slate-200"}`} />)}</div>
 
         <div className="p-4">
           {error && <div className="mb-3 flex items-start gap-2 bg-red-50 border border-red-200 text-red-700 text-sm p-2.5 rounded-lg"><AlertCircle size={16} className="mt-0.5 shrink-0" /> {error}</div>}
@@ -544,7 +552,7 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
                   {availablePkgs.map((p) => {
                     const isOverrideOption = p.id === "harian" && p.zone_code !== lot.zone_code;
                     return (
-                      <button key={p.id} onClick={() => setPkgId(p.id)} className={`text-left px-3 py-2.5 rounded-lg border text-sm ${pkgId === p.id ? "border-blue-500 bg-blue-50 ring-1 ring-blue-500" : "border-slate-200"}`}>
+                      <button key={p.id} onClick={() => setPkgId(p.id)} className={`text-left px-3 py-2.5 rounded-lg border text-sm ${pkgId === p.id ? "border-brand-500 bg-brand-50 ring-1 ring-brand-500" : "border-slate-200"}`}>
                         <div className="font-medium text-slate-800 flex items-center gap-1.5">
                           {p.label}
                           {isOverrideOption && <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700">Tempoh Terhad</span>}
@@ -619,7 +627,7 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
               <button
                 onClick={() => setStep(2)}
                 disabled={(availability.checked && !availability.available) || (isDailyPkg && (!rangeStart || !rangeEnd)) || overrideDateInvalid}
-                className={`w-full py-2.5 rounded-lg font-medium flex items-center justify-center gap-1 ${(availability.checked && !availability.available) || (isDailyPkg && (!rangeStart || !rangeEnd)) || overrideDateInvalid ? "bg-slate-200 text-slate-400" : "bg-blue-600 text-white"}`}
+                className={`w-full py-2.5 rounded-lg font-medium flex items-center justify-center gap-1 ${(availability.checked && !availability.available) || (isDailyPkg && (!rangeStart || !rangeEnd)) || overrideDateInvalid ? "bg-slate-200 text-slate-400" : "bg-brand-600 text-white"}`}
               >
                 Seterusnya <ChevronRight size={16} />
               </button>
@@ -689,7 +697,7 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
               </p>
               <div className="flex gap-2 pt-2">
                 <button onClick={() => setStep(1)} className="flex-1 py-2.5 rounded-lg border border-slate-300 text-slate-600 font-medium flex items-center justify-center gap-1"><ChevronLeft size={16} /> Kembali</button>
-                <button disabled={!canGoStep3} onClick={() => setStep(3)} className={`flex-1 py-2.5 rounded-lg font-medium flex items-center justify-center gap-1 ${canGoStep3 ? "bg-blue-600 text-white" : "bg-slate-200 text-slate-400"}`}>Seterusnya <ChevronRight size={16} /></button>
+                <button disabled={!canGoStep3} onClick={() => setStep(3)} className={`flex-1 py-2.5 rounded-lg font-medium flex items-center justify-center gap-1 ${canGoStep3 ? "bg-brand-600 text-white" : "bg-slate-200 text-slate-400"}`}>Seterusnya <ChevronRight size={16} /></button>
               </div>
               {!docs.doc_ic && <p className="text-[11px] text-slate-400 text-center -mt-1">Salinan Kad Pengenalan wajib dimuat naik sebelum meneruskan.</p>}
             </div>
@@ -744,7 +752,7 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
               </p>
               <div className="flex gap-2 pt-2">
                 <button onClick={() => setStep(1)} className="flex-1 py-2.5 rounded-lg border border-slate-300 text-slate-600 font-medium flex items-center justify-center gap-1"><ChevronLeft size={16} /> Kembali</button>
-                <button disabled={!canGoStep3} onClick={() => setStep(3)} className={`flex-1 py-2.5 rounded-lg font-medium flex items-center justify-center gap-1 ${canGoStep3 ? "bg-blue-600 text-white" : "bg-slate-200 text-slate-400"}`}>Seterusnya <ChevronRight size={16} /></button>
+                <button disabled={!canGoStep3} onClick={() => setStep(3)} className={`flex-1 py-2.5 rounded-lg font-medium flex items-center justify-center gap-1 ${canGoStep3 ? "bg-brand-600 text-white" : "bg-slate-200 text-slate-400"}`}>Seterusnya <ChevronRight size={16} /></button>
               </div>
             </div>
           )}
@@ -752,8 +760,8 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
           {step === 3 && (
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-2">
-                <button onClick={() => setPaymentMethod("transfer")} className={`py-2.5 rounded-lg border text-sm font-medium ${paymentMethod === "transfer" ? "border-blue-500 bg-blue-50" : "border-slate-200"}`}>Pindahan Bank</button>
-                <button onClick={() => setPaymentMethod("online")} className={`py-2.5 rounded-lg border text-sm font-medium ${paymentMethod === "online" ? "border-blue-500 bg-blue-50" : "border-slate-200"}`}>Online (Kad/FPX)</button>
+                <button onClick={() => setPaymentMethod("transfer")} className={`py-2.5 rounded-lg border text-sm font-medium ${paymentMethod === "transfer" ? "border-brand-500 bg-brand-50" : "border-slate-200"}`}>Pindahan Bank</button>
+                <button onClick={() => setPaymentMethod("online")} className={`py-2.5 rounded-lg border text-sm font-medium ${paymentMethod === "online" ? "border-brand-500 bg-brand-50" : "border-slate-200"}`}>Online (Kad/FPX)</button>
               </div>
 
               {paymentMethod === "transfer" ? (
@@ -796,7 +804,7 @@ function BookingModal({ lot, zones, packages, settings, onClose, onSubmitted, in
 
               <div className="flex gap-2 pt-1">
                 <button onClick={() => setStep(2)} className="flex-1 py-2.5 rounded-lg border border-slate-300 text-slate-600 font-medium flex items-center justify-center gap-1"><ChevronLeft size={16} /> Kembali</button>
-                <button disabled={!canGoStep4} onClick={() => setStep(4)} className={`flex-1 py-2.5 rounded-lg font-medium flex items-center justify-center gap-1 ${canGoStep4 ? "bg-blue-600 text-white" : "bg-slate-200 text-slate-400"}`}>Seterusnya <ChevronRight size={16} /></button>
+                <button disabled={!canGoStep4} onClick={() => setStep(4)} className={`flex-1 py-2.5 rounded-lg font-medium flex items-center justify-center gap-1 ${canGoStep4 ? "bg-brand-600 text-white" : "bg-slate-200 text-slate-400"}`}>Seterusnya <ChevronRight size={16} /></button>
               </div>
             </div>
           )}
@@ -869,7 +877,7 @@ function LookupBooking({ onClose }) {
         <p className="text-xs text-slate-500 mb-2">Masukkan No. KP (12 digit) atau No. Telefon PENUH yang digunakan semasa tempah.</p>
         <div className="flex gap-2 mb-3">
           <input placeholder="No. KP / No. Telefon" value={query} onChange={(e) => setQuery(e.target.value)} className="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm" />
-          <button onClick={search} className="px-3 py-2 rounded-lg bg-blue-600 text-white"><Search size={16} /></button>
+          <button onClick={search} className="px-3 py-2 rounded-lg bg-brand-600 text-white"><Search size={16} /></button>
         </div>
         {err && <p className="text-sm text-red-500 mb-2">{err}</p>}
         {loading && <p className="text-sm text-slate-400">Mencari...</p>}
@@ -1275,7 +1283,7 @@ function BulkBookingForm({ adminSecret, lots, onDone }) {
         <div className="flex items-center justify-between mb-1.5">
           <label className="text-xs text-slate-500">Pilih Lot ({n} dipilih daripada {allLotNumbers.length})</label>
           <div className="flex gap-2">
-            <button type="button" onClick={selectAll} className="text-xs text-blue-600 underline">Pilih Semua</button>
+            <button type="button" onClick={selectAll} className="text-xs text-brand-600 underline">Pilih Semua</button>
             <button type="button" onClick={selectNone} className="text-xs text-slate-400 underline">Nyahpilih Semua</button>
           </div>
         </div>
@@ -1285,7 +1293,7 @@ function BulkBookingForm({ adminSecret, lots, onDone }) {
               type="button"
               key={num}
               onClick={() => toggleLot(num)}
-              className={`text-xs py-1.5 rounded font-medium border ${selectedLots.has(num) ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-500 border-slate-200"}`}
+              className={`text-xs py-1.5 rounded font-medium border ${selectedLots.has(num) ? "bg-brand-600 text-white border-brand-600" : "bg-white text-slate-500 border-slate-200"}`}
             >
               {num}
             </button>
@@ -1472,7 +1480,7 @@ function AdminDashboard({ adminSecret, zones, packages, settings, onClose, onLog
           </div>
         )}
         <div className="flex items-center justify-between p-4 border-b">
-          <h3 className="font-bold text-slate-800 flex items-center gap-2"><ShieldCheck size={18} className="text-blue-600" /> Dashboard Admin</h3>
+          <h3 className="font-bold text-slate-800 flex items-center gap-2"><ShieldCheck size={18} className="text-brand-600" /> Dashboard Admin</h3>
           <div className="flex items-center gap-3">
             <button onClick={onLogout} className="text-xs text-slate-400 underline hover:text-slate-600">Log Keluar</button>
             <button onClick={onClose} aria-label="Tutup"><X size={20} className="text-slate-400" /></button>
@@ -1480,7 +1488,7 @@ function AdminDashboard({ adminSecret, zones, packages, settings, onClose, onLog
         </div>
         <div className="flex border-b overflow-x-auto shrink-0">
           {[{ key: "pending", label: `Menunggu (${pending.length})`, icon: Bell }, { key: "overview", label: "Ringkasan Zon", icon: MapPin }, { key: "manual", label: "Tempah Manual", icon: Plus }, { key: "bulk", label: "Tempahan Pukal", icon: Layers }, { key: "all", label: "Semua Tempahan", icon: Eye }, { key: "settings", label: "Tetapan", icon: Settings }].map((t) => (
-            <button key={t.key} onClick={() => { setTab(t.key); setSelected(null); }} className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 ${tab === t.key ? "border-blue-600 text-blue-600" : "border-transparent text-slate-500"}`}>
+            <button key={t.key} onClick={() => { setTab(t.key); setSelected(null); }} className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 ${tab === t.key ? "border-brand-600 text-brand-600" : "border-transparent text-slate-500"}`}>
               <t.icon size={14} /> {t.label}
             </button>
           ))}
@@ -1564,7 +1572,7 @@ function AdminDashboard({ adminSecret, zones, packages, settings, onClose, onLog
 
           {selected && (
             <div>
-              <button onClick={() => setSelected(null)} className="text-xs text-blue-600 mb-3 flex items-center gap-1"><ChevronLeft size={14} /> Kembali</button>
+              <button onClick={() => setSelected(null)} className="text-xs text-brand-600 mb-3 flex items-center gap-1"><ChevronLeft size={14} /> Kembali</button>
               <div className="grid sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5 text-sm">
                   <p className="font-semibold text-slate-800 mb-1">Maklumat Penyewa</p>
@@ -1704,7 +1712,7 @@ function AdminDashboard({ adminSecret, zones, packages, settings, onClose, onLog
                 <div><label className="text-xs text-slate-500">Penalti Lewat (RM/bulan)</label>
                   <input type="number" value={settingsData.settings.late_fee_per_month} onChange={(e) => setSettingsData({ ...settingsData, settings: { ...settingsData.settings, late_fee_per_month: +e.target.value } })} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm mt-1" /></div>
               </div>
-              <button onClick={saveSettings} disabled={savingCfg} className="w-full py-2.5 rounded-lg bg-blue-600 text-white font-medium flex items-center justify-center gap-2">
+              <button onClick={saveSettings} disabled={savingCfg} className="w-full py-2.5 rounded-lg bg-brand-600 text-white font-medium flex items-center justify-center gap-2">
                 {savingCfg ? <Loader2 size={16} className="animate-spin" /> : null} Simpan Tetapan
               </button>
             </div>
@@ -1735,7 +1743,7 @@ function AdminLotPanel({ lot, adminSecret, onClose, onOpenFull, onBook }) {
   const stall = isStallLot(lot.lot_number);
   const today = todayStr();
   const statusLabel = (b) => b.status === "menunggu_admin" ? "Menunggu pengesahan" : (b.start_date <= today ? "Sedang menyewa" : "Akan datang");
-  const statusCls = (b) => b.status === "menunggu_admin" ? "bg-amber-50 text-amber-700" : (b.start_date <= today ? "bg-green-50 text-green-700" : "bg-blue-50 text-blue-700");
+  const statusCls = (b) => b.status === "menunggu_admin" ? "bg-amber-50 text-amber-700" : (b.start_date <= today ? "bg-green-50 text-green-700" : "bg-brand-50 text-brand-700");
   const waNumber = (p) => { const d = String(p || "").replace(/[^0-9]/g, ""); return d.startsWith("0") ? `6${d}` : d; };
 
   return (
@@ -1744,7 +1752,7 @@ function AdminLotPanel({ lot, adminSecret, onClose, onOpenFull, onBook }) {
         <div className="flex items-center justify-between p-4 border-b">
           <div>
             <h3 className="font-bold text-slate-800 flex items-center gap-2">
-              <ShieldCheck size={17} className="text-blue-600" /> {lotTitle(lot.lot_number)}
+              <ShieldCheck size={17} className="text-brand-600" /> {lotTitle(lot.lot_number)}
             </h3>
             <p className="text-xs text-slate-500">{stall ? `Zon Niaga · ${stallLocation(lot.lot_number)}` : "Butiran penyewa (mod admin)"}</p>
           </div>
@@ -1781,7 +1789,7 @@ function AdminLotPanel({ lot, adminSecret, onClose, onOpenFull, onBook }) {
               </div>
             </div>
           ))}
-          <button onClick={onBook} className="w-full py-2.5 rounded-lg border border-blue-300 text-blue-700 text-sm font-medium flex items-center justify-center gap-1">
+          <button onClick={onBook} className="w-full py-2.5 rounded-lg border border-brand-300 text-brand-700 text-sm font-medium flex items-center justify-center gap-1">
             <Plus size={15} /> Buat tempahan untuk lot ini
           </button>
         </div>
@@ -1857,18 +1865,18 @@ function QuickSearch({ packages, onFoundLot }) {
   };
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 mb-4">
-      <p className="text-sm font-bold text-slate-800 flex items-center gap-1.5"><Search size={15} /> Carian Pantas Lot Kosong</p>
-      <p className="text-xs text-slate-500 mt-0.5 mb-3">Malas klik satu-satu? Pilih pakej &amp; tarikh, kami cadangkan lot yang kosong untuk anda.</p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
-        <select value={pkgId} onChange={(e) => { setPkgId(e.target.value); setResults(null); }} className="border border-slate-300 rounded-lg px-3 py-2 text-sm">
-          <option value="">Pilih pakej...</option>
-          {packages.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-        </select>
-        <input type="date" value={startDate} min={todayStr()} onChange={(e) => { setStartDate(e.target.value); setResults(null); }} className="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
-      </div>
-      <button onClick={search} disabled={searching} className="w-full py-2.5 rounded-lg bg-blue-600 text-white text-sm font-medium flex items-center justify-center gap-2">
-        {searching ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />} Cari Lot Kosong
+    <div className="bg-white text-ink rounded-xl p-5 shadow-lg shadow-brand-900/30">
+      <p className="font-display font-bold text-2xl leading-tight">Cari petak kosong</p>
+      <p className="text-sm text-slate-500 mt-1 mb-4">Pilih pakej dan tarikh mula. Kami senaraikan petak yang kosong.</p>
+      <label className="block text-xs font-semibold text-slate-600 mb-1" htmlFor="qs-pkg">Pakej</label>
+      <select id="qs-pkg" value={pkgId} onChange={(e) => { setPkgId(e.target.value); setResults(null); }} className="w-full h-11 border border-slate-300 rounded-lg px-3 text-sm bg-white mb-3">
+        <option value="">Pilih pakej...</option>
+        {packages.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+      </select>
+      <label className="block text-xs font-semibold text-slate-600 mb-1" htmlFor="qs-date">Tarikh mula</label>
+      <input id="qs-date" type="date" value={startDate} min={todayStr()} onChange={(e) => { setStartDate(e.target.value); setResults(null); }} className="w-full h-11 border border-slate-300 rounded-lg px-3 text-sm mb-4" />
+      <button onClick={search} disabled={searching} className="w-full h-11 rounded-lg bg-gold-500 hover:bg-gold-600 text-brand-900 text-sm font-bold flex items-center justify-center gap-2">
+        {searching ? <Loader2 size={15} className="animate-spin" /> : <Search size={15} />} Cari petak kosong
       </button>
       {error && <p className="text-xs text-red-500 mt-2">{error}</p>}
       {results && (
@@ -1885,7 +1893,7 @@ function QuickSearch({ packages, onFoundLot }) {
                 <button
                   key={l.lot_number}
                   onClick={() => onFoundLot(l.lot_number, l.zone_code, pkgId, startDate)}
-                  className="px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-300 text-blue-700 text-sm font-medium hover:bg-blue-100"
+                  className="px-3 py-1.5 rounded-lg bg-brand-50 border border-brand-300 text-brand-700 text-sm font-medium hover:bg-brand-100"
                 >
                   {lotTitle(l.lot_number)}
                 </button>
@@ -1976,7 +1984,7 @@ export default function Home() {
   }
 
   if (!boot) {
-    return <div className="min-h-screen flex items-center justify-center bg-slate-50"><Loader2 className="animate-spin text-blue-600" size={28} /></div>;
+    return <div className="min-h-screen flex items-center justify-center bg-slate-50"><Loader2 className="animate-spin text-brand-600" size={28} /></div>;
   }
 
   const parkingLots = boot.lots.filter((l) => l.zone_code !== STALL_ZONE);
@@ -1998,108 +2006,185 @@ export default function Home() {
         <meta property="og:type" content="website" />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
       </Head>
-    <div
-      className="min-h-screen pb-10"
-      style={{
-        backgroundColor: "#eef2f7",
-        backgroundImage: [
-          "radial-gradient(circle at 8% 8%, rgba(96,165,250,0.45) 0%, transparent 32%)",
-          "radial-gradient(circle at 92% 28%, rgba(45,212,191,0.40) 0%, transparent 32%)",
-          "radial-gradient(circle at 25% 100%, rgba(252,211,77,0.40) 0%, transparent 32%)",
-          "radial-gradient(circle, #94a3b8 1.2px, transparent 1.2px)",
-        ].join(", "),
-        backgroundSize: "auto, auto, auto, 26px 26px",
-        backgroundRepeat: "no-repeat, no-repeat, no-repeat, repeat",
-      }}
-    >
-      <header className="bg-slate-900 text-white px-4 py-4 sticky top-0 z-30">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Car size={22} className="text-blue-400" />
-            <div><h1 className="font-bold text-sm leading-tight">Nurul Yaqeen Enterprise</h1><p className="text-[11px] text-slate-400 leading-tight">Tempahan Tapak Parkir &amp; Lot Niaga · Parit Raja</p></div>
+    <div className="min-h-screen bg-paper text-ink">
+      <header className="bg-brand-800 text-white sticky top-0 z-30 border-b border-brand-900">
+        <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <img src="/logo-company.jpg" alt="" className="w-10 h-10 rounded-lg object-cover ring-1 ring-gold-500/60 shrink-0" />
+            <div className="min-w-0">
+              <p className="font-bold text-[15px] leading-tight truncate">Nurul Yaqeen Enterprise</p>
+              <p className="text-xs text-brand-100/80 leading-tight truncate">Tapak parkir &amp; lot niaga, Parit Raja</p>
+            </div>
           </div>
-          <div className="flex gap-2">
-            <button onClick={() => setShowLookup(true)} aria-label="Semak tempahan saya" className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700"><Search size={16} /></button>
-            <button onClick={() => setShowAdmin(true)} aria-label="Log masuk admin" className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700"><Lock size={16} /></button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button onClick={() => setShowLookup(true)} className="h-10 px-3 rounded-lg bg-brand-700 hover:bg-brand-600 text-sm font-medium flex items-center gap-2">
+              <Search size={16} /><span className="hidden sm:inline">Semak tempahan saya</span>
+            </button>
+            <button onClick={() => setShowAdmin(true)} aria-label="Log masuk admin" className="h-10 w-10 rounded-lg bg-brand-700 hover:bg-brand-600 flex items-center justify-center">
+              <Lock size={16} />
+            </button>
           </div>
         </div>
       </header>
 
-      <div className="max-w-6xl mx-auto px-4 pt-4">
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 mb-4 flex items-center justify-between">
-          <div className="flex gap-6">
-            <div><p className="text-xs text-slate-400">Lot parkir kosong sekarang</p><p className="text-2xl font-bold text-slate-800">{totalAvailable} <span className="text-sm font-normal text-slate-400">/ {parkingLots.length}</span></p></div>
-            {stallLots.length > 0 && (
-              <div><p className="text-xs text-slate-400">Lot niaga kosong</p><p className="text-2xl font-bold text-slate-800">{stallsAvailable} <span className="text-sm font-normal text-slate-400">/ {stallLots.length}</span></p></div>
+      <main>
+        {/* ---------- pembuka ---------- */}
+        <section className="relative overflow-hidden bg-brand-800 text-white">
+          <HeroArt className="absolute inset-0 w-full h-full hidden lg:block" />
+          <HeroArt className="absolute bottom-0 left-0 w-full h-[420px] lg:hidden" />
+          <div aria-hidden="true" className="absolute inset-0 hidden lg:block"
+            style={{ background: "linear-gradient(90deg,#133D2D 0%,#133D2D 34%,rgba(19,61,45,0.82) 50%,rgba(19,61,45,0.25) 72%,rgba(19,61,45,0.1) 100%)" }} />
+          <div aria-hidden="true" className="absolute inset-0 lg:hidden"
+            style={{ background: "linear-gradient(180deg,#133D2D 0%,#133D2D calc(100% - 420px),rgba(19,61,45,0.35) 100%)" }} />
+          <div className="relative max-w-6xl mx-auto px-4 pt-10 pb-14 grid lg:grid-cols-[1fr_420px] gap-8 items-start">
+            <div>
+              <h1 className="font-display font-bold text-[44px] sm:text-[56px] leading-[0.95] tracking-tight">
+                Sewa petak parkir di Parit Raja
+              </h1>
+              <p className="mt-4 text-brand-100 text-base sm:text-lg max-w-xl leading-relaxed">
+                Pilih petak pada peta, tandatangan perjanjian dan bayar dalam talian. Pakej semester, 3 bulan, bulanan dan harian.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-x-6 gap-y-3">
+                <p className="flex items-baseline gap-2">
+                  <span className="font-display font-bold text-4xl text-gold-400 tabular">{totalAvailable}</span>
+                  <span className="text-sm text-brand-100">daripada {parkingLots.length} petak kosong hari ini</span>
+                </p>
+                {stallLots.length > 0 && (
+                  <p className="flex items-baseline gap-2">
+                    <span className="font-display font-bold text-4xl text-gold-400 tabular">{stallsAvailable}</span>
+                    <span className="text-sm text-brand-100">gerai niaga kosong</span>
+                  </p>
+                )}
+              </div>
+              <div className="mt-6 flex flex-wrap gap-2 text-sm">
+                <a href="https://www.google.com/maps/search/?api=1&query=1.8625125,103.1000196" target="_blank" rel="noreferrer"
+                  className="h-10 px-3 rounded-lg border border-brand-500 hover:bg-brand-700 flex items-center gap-2">
+                  <MapPin size={16} className="text-gold-400" /> Buka lokasi di Google Maps
+                </a>
+                <button onClick={() => setShowLayout(true)} className="h-10 px-3 rounded-lg border border-brand-500 hover:bg-brand-700 flex items-center gap-2">
+                  <ImageIcon size={16} className="text-gold-400" /> Lihat foto pelan tapak
+                </button>
+              </div>
+            </div>
+            <QuickSearch
+              packages={boot.packages}
+              onFoundLot={(lotNumber, zoneCode, pkgId, startDate) => {
+                setPrefill({ pkgId, startDate });
+                setSelectedLot({ lot_number: lotNumber, zone_code: zoneCode, status: "available" });
+              }}
+            />
+          </div>
+          <div aria-hidden="true" className="relative h-2" style={{ backgroundImage: "repeating-linear-gradient(90deg,#D4AE57 0 40px,#0E2E22 40px 80px)" }} />
+        </section>
+
+        {/* ---------- harga ikut zon (juga petunjuk warna peta) ---------- */}
+        <section className="max-w-6xl mx-auto px-4 pt-10">
+          <h2 className="font-display font-bold text-3xl">Harga ikut zon</h2>
+          <p className="text-sm text-slate-600 mt-1">Warna zon sama dengan warna petak pada peta di bawah.</p>
+          <div className="mt-5 grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {boot.zones.map((z) => {
+              const pkgs = boot.packages.filter((p) => p.zone_code === z.code);
+              const count = boot.lots.filter((l) => l.zone_code === z.code).length;
+              const free = boot.lots.filter((l) => l.zone_code === z.code && l.status === "available").length;
+              const isN = z.code === STALL_ZONE;
+              return (
+                <div key={z.code} className="bg-white rounded-xl border border-slate-200 p-4 flex gap-4">
+                  <span className="w-12 h-12 rounded-lg flex items-center justify-center font-display font-bold text-3xl text-brand-900 shrink-0"
+                    style={{ backgroundColor: ZONE_HEX[z.code] || "#64748b" }}>{isN ? "N" : z.code}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold leading-tight">{isN ? "Lot niaga (gerai)" : `Zon ${z.code}`}</p>
+                    <p className="text-xs text-slate-500">{free} kosong daripada {count} {isN ? "gerai" : "petak"}</p>
+                    <ul className="mt-2 space-y-0.5">
+                      {pkgs.map((p) => (
+                        <li key={p.id} className="text-sm flex justify-between items-baseline gap-3">
+                          <span className="text-slate-600">{p.label.replace(/^Pakej /, "").replace(/^Niaga /, "")}</span>
+                          <span className="font-semibold tabular whitespace-nowrap">{pkgPriceText(p)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ---------- peta ---------- */}
+        <section className="max-w-6xl mx-auto px-4 pt-10">
+          <div className="flex flex-wrap items-end justify-between gap-3 mb-3">
+            <div>
+              <h2 className="font-display font-bold text-3xl">Pilih petak pada peta</h2>
+              <p className="text-sm text-slate-600 mt-1">Ketik petak yang kosong untuk mula menempah.<span className="lg:hidden"> Leret peta ke kiri dan kanan untuk lihat seluruh tapak.</span></p>
+            </div>
+            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
+              <li className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded border-2 border-slate-400 bg-slate-500/80" /> Kosong</li>
+              <li className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded border-2 border-amber-400 bg-amber-900/70" /> Menunggu pengesahan</li>
+              <li className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded border border-slate-500 bg-slate-800" /> Disewa</li>
+            </ul>
+          </div>
+          {adminUnlocked && (
+            <div className="mb-3 rounded-lg bg-brand-50 border border-brand-200 text-brand-800 text-sm px-3 py-2 flex items-center gap-2">
+              <ShieldCheck size={15} /> Mod admin aktif. Ketik mana-mana petak untuk lihat butiran penyewa.
+            </div>
+          )}
+          <FloorPlan lots={boot.lots} zones={boot.zones} clickAll={adminUnlocked} onSelectLot={(l) => {
+            setPrefill(null);
+            if (adminUnlocked) setAdminLot(l); else setSelectedLot(l);
+          }} />
+        </section>
+
+        {/* ---------- lot niaga ---------- */}
+        {stallLots.length > 0 && (
+          <section className="max-w-6xl mx-auto px-4 pt-6">
+            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+              <div aria-hidden="true" className="h-2.5" style={{ backgroundImage: "repeating-linear-gradient(90deg,#C69A3C 0 22px,#F6ECD3 22px 44px)" }} />
+              <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex gap-3">
+                  <Store size={22} className="text-gold-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-semibold">Berniaga di tapak kami</p>
+                    <p className="text-sm text-slate-600 mt-0.5 max-w-xl">
+                      {stallLots.length} lot niaga di tepi Jalan Pangsapuri Desa Siswa. Sewa harian, mingguan atau bulanan, dengan perjanjian ditandatangani dalam talian.
+                    </p>
+                  </div>
+                </div>
+                <button onClick={openFirstFreeStall} className="h-11 px-5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold flex items-center justify-center gap-1 shrink-0">
+                  Tempah lot niaga <ChevronRight size={16} />
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* ---------- terma ---------- */}
+        <section className="max-w-6xl mx-auto px-4 pt-6 pb-12">
+          <details className="bg-white rounded-xl border border-slate-200 p-4 text-sm text-slate-600">
+            <summary className="font-semibold text-ink cursor-pointer">Terma &amp; syarat pembatalan</summary>
+            <ul className="mt-3 space-y-1.5 list-disc pl-5">
+              <li>Notis bertulis sekurang-kurangnya <strong>2 minggu</strong> diperlukan sebelum tarikh penamatan sewaan yang diingini.</li>
+              <li>Bayaran yang telah dibuat bagi tempoh yang telah digunakan <strong>tidak akan dikembalikan (tiada refund)</strong>.</li>
+              <li>Tuan Tanah berhak menamatkan perjanjian serta-merta sekiranya berlaku pelanggaran serius terhadap terma sewaan.</li>
+              <li>Sebarang pertanyaan berkaitan pembatalan, sila hubungi admin melalui WhatsApp/emel yang didaftarkan.</li>
+            </ul>
+          </details>
+        </section>
+      </main>
+
+      <footer className="bg-brand-900 text-brand-100">
+        <div className="max-w-6xl mx-auto px-4 py-8 grid sm:grid-cols-2 gap-6 text-sm">
+          <div>
+            <p className="font-semibold text-white">Nurul Yaqeen Enterprise</p>
+            <p className="mt-1 max-w-sm leading-relaxed">{boot.settings?.site_address}</p>
+          </div>
+          <div className="flex flex-wrap sm:justify-end items-start gap-2">
+            <button onClick={() => setShowLookup(true)} className="h-10 px-3 rounded-lg border border-brand-600 hover:bg-brand-800 flex items-center gap-2"><Search size={15} /> Semak tempahan saya</button>
+            {boot.settings?.admin_whatsapp && (
+              <a href={`https://wa.me/${String(boot.settings.admin_whatsapp).replace(/[^0-9]/g, "")}`} target="_blank" rel="noreferrer"
+                className="h-10 px-3 rounded-lg border border-brand-600 hover:bg-brand-800 flex items-center gap-2"><MessageCircle size={15} /> WhatsApp kami</a>
             )}
           </div>
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => setShowLayout(true)}
-              aria-label="Lihat pelan tapak sebenar"
-              className="p-2 rounded-full hover:bg-blue-50 transition-colors"
-              title="Lihat pelan tapak sebenar"
-            >
-              <ImageIcon className="text-slate-500" size={22} />
-            </button>
-            <a
-              href="https://www.google.com/maps/search/?api=1&query=1.8625125,103.1000196"
-              target="_blank" rel="noreferrer"
-              aria-label="Buka lokasi tapak parkir di Google Maps"
-              className="p-2 rounded-full hover:bg-blue-50 transition-colors"
-            >
-              <MapPin className="text-blue-500" size={28} />
-            </a>
-          </div>
         </div>
-
-        {stallLots.length > 0 && (
-          <div className="bg-gradient-to-r from-orange-500 to-amber-500 rounded-xl p-4 mb-4 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
-            <div>
-              <p className="font-bold flex items-center gap-2"><Store size={18} /> Sewa Lot Niaga (Gerai) N1&ndash;N10</p>
-              <p className="text-xs text-orange-50 mt-0.5">Tepi Jalan Pangsapuri Desa Siswa &middot; Harian, Mingguan &amp; Bulanan &middot; Tempah &amp; tandatangan perjanjian terus dalam talian</p>
-            </div>
-            <button onClick={openFirstFreeStall} className="bg-white text-orange-600 text-sm font-semibold px-4 py-2 rounded-lg flex items-center justify-center gap-1 shrink-0">
-              Tempah Lot Niaga <ChevronRight size={16} />
-            </button>
-          </div>
-        )}
-
-        <div className="grid grid-cols-3 gap-2 mb-4 text-center text-xs">
-          <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-2"><span className="inline-block w-3 h-3 rounded-full bg-green-400 mb-1"></span><p className="text-slate-500">Kosong</p></div>
-          <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-2"><span className="inline-block w-3 h-3 rounded-full bg-amber-300 mb-1"></span><p className="text-slate-500">Menunggu</p></div>
-          <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-2"><span className="inline-block w-3 h-3 rounded-full bg-slate-400 mb-1"></span><p className="text-slate-500">Disewa</p></div>
-        </div>
-
-        <QuickSearch
-          packages={boot.packages}
-          onFoundLot={(lotNumber, zoneCode, pkgId, startDate) => {
-            setPrefill({ pkgId, startDate });
-            setSelectedLot({ lot_number: lotNumber, zone_code: zoneCode, status: "available" });
-          }}
-        />
-
-        {adminUnlocked && (
-          <div className="mb-2 rounded-lg bg-blue-50 border border-blue-200 text-blue-800 text-xs px-3 py-2 flex items-center gap-2">
-            <ShieldCheck size={14} /> Mod admin aktif &mdash; ketik mana-mana lot untuk lihat butiran penyewa.
-          </div>
-        )}
-        <FloorPlan lots={boot.lots} zones={boot.zones} clickAll={adminUnlocked} onSelectLot={(l) => {
-          setPrefill(null);
-          if (adminUnlocked) setAdminLot(l); else setSelectedLot(l);
-        }} />
-        <p className="text-center text-[11px] text-slate-400 mt-2">Ketik mana-mana lot parkir atau gerai niaga untuk membuat tempahan.</p>
-
-        <details className="mt-4 bg-white rounded-lg border border-slate-200 p-3 text-xs text-slate-600">
-          <summary className="font-semibold text-slate-700 cursor-pointer">Terma &amp; Syarat Pembatalan</summary>
-          <ul className="mt-2 space-y-1.5 list-disc pl-4">
-            <li>Notis bertulis sekurang-kurangnya <strong>2 minggu</strong> diperlukan sebelum tarikh penamatan sewaan yang diingini.</li>
-            <li>Bayaran yang telah dibuat bagi tempoh yang telah digunakan <strong>tidak akan dikembalikan (tiada refund)</strong>.</li>
-            <li>Tuan Tanah berhak menamatkan perjanjian serta-merta sekiranya berlaku pelanggaran serius terhadap terma sewaan.</li>
-            <li>Sebarang pertanyaan berkaitan pembatalan, sila hubungi admin melalui WhatsApp/emel yang didaftarkan.</li>
-          </ul>
-        </details>
-      </div>
+      </footer>
 
       {selectedLot && (
         <BookingModal lot={selectedLot} zones={boot.zones} packages={boot.packages} settings={boot.settings}
